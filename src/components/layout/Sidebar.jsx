@@ -1,23 +1,22 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { 
-  LayoutDashboard, 
-  GraduationCap, 
-  Users, 
-  CalendarDays, 
+import {
+  LayoutDashboard,
+  GraduationCap,
+  Users,
+  CalendarDays,
   BookOpen,
   Settings,
   Menu,
   X,
-  Mail
+  Mail,
 } from 'lucide-react';
 
-const Sidebar = ({ toggleMobileSidebar }) => {
+const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleSidebar }) => {
   const location = useLocation();
   const { user } = useAuth();
-  const [isExpanded, setIsExpanded] = useState(true);
 
   const sidebarItems = [
     {
@@ -92,21 +91,16 @@ const Sidebar = ({ toggleMobileSidebar }) => {
     },
   ];
 
-  const filteredItems = sidebarItems.filter(item => 
-    !item.requiredRole || item.requiredRole === user?.role
+  const filteredItems = sidebarItems.filter(
+    (item) => !item.requiredRole || item.requiredRole === user?.role,
   );
-
-  const toggleSidebar = () => {
-    setIsExpanded(!isExpanded);
-  };
 
   return (
     <aside
       className={cn(
-        'bg-sidebar border-r border-border flex-shrink-0 h-screen sticky top-0 overflow-y-auto transition-all duration-300',
+        'bg-sidebar border-r border-border flex-shrink-0 h-screen fixed top-0 left-0 overflow-y-auto transition-all duration-300',
         isExpanded ? 'w-64' : 'w-16',
-        'sm:flex sm:flex-col',
-        'fixed inset-0 z-50 sm:static sm:z-auto'
+        isMobileSidebarOpen ? 'block z-50' : 'hidden sm:block',
       )}
     >
       <div className="p-4 flex items-center justify-between">
@@ -119,7 +113,7 @@ const Sidebar = ({ toggleMobileSidebar }) => {
         </div>
         <button
           onClick={toggleSidebar}
-          className="p-2 rounded-md hover:bg-accent hover:text-accent-foreground sm:block"
+          className="p-2 rounded-md hover:bg-accent hover:text-accent-foreground"
         >
           {isExpanded ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -130,12 +124,13 @@ const Sidebar = ({ toggleMobileSidebar }) => {
           <Link
             key={item.href}
             to={item.href}
+            onClick={() => isMobileSidebarOpen && toggleMobileSidebar()}
             className={cn(
               'flex items-center h-10 mb-1 text-sm rounded-md transition-colors',
               isExpanded ? 'px-4' : 'px-2 justify-center',
               location.pathname === item.href
                 ? 'bg-primary text-primary-foreground font-medium'
-                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
             )}
           >
             {item.icon}
@@ -149,7 +144,7 @@ const Sidebar = ({ toggleMobileSidebar }) => {
       <div
         className={cn(
           'border-t border-border mt-auto px-6 py-4',
-          !isExpanded && 'px-2 flex justify-center'
+          !isExpanded && 'px-2 flex justify-center',
         )}
       >
         <div className={cn('flex items-center', !isExpanded && 'flex-col')}>
@@ -163,7 +158,7 @@ const Sidebar = ({ toggleMobileSidebar }) => {
             <p
               className={cn(
                 'text-xs text-muted-foreground capitalize',
-                !isExpanded && 'hidden'
+                !isExpanded && 'hidden',
               )}
             >
               {user?.role}

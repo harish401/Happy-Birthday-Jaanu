@@ -1,8 +1,8 @@
 import api from './api';
 
 const studentService = {
-  updateProfile: async (data) => {
-    const response = await api.put('/students/profile', data);
+  updateProfile: async (userId, data) => {
+    const response = await api.put(`/students/${userId}`, data);
     return response.data;
   },
 

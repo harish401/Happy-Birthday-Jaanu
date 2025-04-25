@@ -32,7 +32,7 @@ const Header = () => {
 
     // Admin: Connect to /enquiries namespace for enquiry notifications
     if (user?.role === 'admin') {
-      enquirySocket = io('https://unique-mentors-backend-14d7.vercel.app/enquiries', {
+      enquirySocket = io('http://localhost:3000//enquiries', {
         auth: { token: user.token },
       });
 
@@ -78,7 +78,7 @@ const Header = () => {
 
     // Student: Connect to root namespace for classroom video notifications
     if (user?.role === 'student') {
-      classroomSocket = io('https://unique-mentors-backend-14d7.vercel.app', {
+      classroomSocket = io('http://localhost:3000/', {
         auth: { token: user.token },
       });
 

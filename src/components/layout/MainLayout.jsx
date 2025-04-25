@@ -8,9 +8,14 @@ import { cn } from '@/lib/utils';
 const MainLayout = ({ children, requiredRole }) => {
   const { isAuthenticated, user, isLoading } = useAuth();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(true);
 
   const toggleMobileSidebar = () => {
     setIsMobileSidebarOpen(!isMobileSidebarOpen);
+  };
+
+  const toggleSidebar = () => {
+    setIsExpanded(!isExpanded);
   };
 
   if (isLoading) {
@@ -31,20 +36,32 @@ const MainLayout = ({ children, requiredRole }) => {
 
   return (
     <div className="flex min-h-screen w-full bg-background">
+      {/* Sidebar */}
+      <Sidebar
+        toggleMobileSidebar={toggleMobileSidebar}
+        isMobileSidebarOpen={isMobileSidebarOpen}
+        isExpanded={isExpanded}
+        toggleSidebar={toggleSidebar}
+      />
+      {/* Main Content */}
       <div
         className={cn(
-          'sm:flex',
-          isMobileSidebarOpen ? 'block' : 'hidden sm:block'
+          'flex flex-col flex-1 overflow-hidden',
+          isExpanded ? 'sm:ml-64' : 'sm:ml-16', // Dynamic offset
         )}
       >
-        <Sidebar toggleMobileSidebar={toggleMobileSidebar} />
-      </div>
-      <div className="flex flex-col flex-1 overflow-hidden">
         <Header toggleMobileSidebar={toggleMobileSidebar} />
         <main className="flex-1 overflow-y-auto p-6">
           {children}
         </main>
       </div>
+      {/* Overlay for mobile sidebar */}
+      {isMobileSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 sm:hidden"
+          onClick={toggleMobileSidebar}
+        ></div>
+      )}
     </div>
   );
 };

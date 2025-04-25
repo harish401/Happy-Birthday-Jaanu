@@ -83,7 +83,7 @@ const Batches = () => {
       const batchYear = batch.year.toLowerCase();
       const departmentName = typeof batch.department === 'string'
         ? getDepartmentName(batch.department).toLowerCase()
-        : batch.department.name.toLowerCase();
+        : batch.department?.name.toLowerCase();
       
       return batchYear.includes(searchQuery.toLowerCase()) || 
              departmentName.includes(searchQuery.toLowerCase());
@@ -226,7 +226,7 @@ const Batches = () => {
 
   const getDepartmentName = (departmentId) => {
     const department = departments.find(d => d._id === departmentId);
-    return department ? department.name : 'Unknown Department';
+    return department ? department?.name : 'Unknown Department';
   };
 
   const requestSort = (key) => {
@@ -244,11 +244,11 @@ const Batches = () => {
         if (sortConfig.key === 'department') {
           const deptA = typeof a.department === 'string' 
             ? getDepartmentName(a.department)
-            : a.department.name;
+            : a.department?.name;
           
           const deptB = typeof b.department === 'string' 
             ? getDepartmentName(b.department)
-            : b.department.name;
+            : b.department?.name;
           
           if (deptA < deptB) {
             return sortConfig.direction === 'ascending' ? -1 : 1;
@@ -383,7 +383,7 @@ const Batches = () => {
                       <TableCell>
                         {typeof batch.department === 'string' 
                           ? getDepartmentName(batch.department)
-                          : batch.department.name}
+                          : batch.department?.name}
                       </TableCell>
                       <TableCell>
                         {new Date(batch.createdAt || Date.now()).toLocaleDateString()}
@@ -513,7 +513,7 @@ const Batches = () => {
                   <SelectContent>
                     {departments.map((department) => (
                       <SelectItem key={department._id} value={department._id}>
-                        {department.name}
+                        {department?.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
