@@ -18,15 +18,34 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import Vimeo from '@u-wave/react-vimeo';
 import classroomService from '@/lib/classroomService';
-import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 import studentService from '@/lib/studentService';
+import { cn } from '@/lib/utils';
+import { format, parseISO } from 'date-fns';
+
+// Fallback for utcToZonedTime if date-fns-tz is unavailable
+let utcToZonedTime;
+try {
+  utcToZonedTime = require('date-fns-tz').utcToZonedTime;
+} catch (e) {
+  console.warn('utcToZonedTime not available, using manual IST conversion');
+  utcToZonedTime = (date, _timezone) => new Date(date.getTime() + (5.5 * 60 * 60 * 1000));
+}
 
 const StudentClassrooms = () => {
   const { user } = useAuth();
-  console.log(JSON.stringify(user) + 'userr')
   const { toast } = useToast();
   const [classrooms, setClassrooms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -36,36 +55,33 @@ const StudentClassrooms = () => {
   const [videoError, setVideoError] = useState(false);
 
   // Fetch classrooms for student's batch
-  // Fetch classrooms for student's batch
-// Fetch classrooms for student's batch
-useEffect(() => {
+  useEffect(() => {
     const fetchStudentAndClassrooms = async () => {
       setIsLoading(true);
       try {
         if (!user?._id) {
           toast({
-            title: "Error",
-            description: "User information missing. Please log in again.",
-            variant: "destructive",
+            title: 'Error',
+            description: 'User information missing. Please log in again.',
+            variant: 'destructive',
           });
           setIsLoading(false);
           return;
         }
-  
+
         const studentData = await studentService.getStudentByUserId(user._id);
-  
+
         if (!studentData?.batch) {
           toast({
-            title: "Error",
-            description: "Batch information missing. Contact support.",
-            variant: "destructive",
+            title: 'Error',
+            description: 'Batch information missing. Contact support.',
+            variant: 'destructive',
           });
           return;
         }
-  
+
         const classrooms = await classroomService.getClassroomsByBatch(studentData.batch._id);
         setClassrooms(classrooms);
-  
       } catch (error) {
         console.error('Failed to fetch data:', error);
         toast({
@@ -77,7 +93,7 @@ useEffect(() => {
         setIsLoading(false);
       }
     };
-  
+
     if (user?.role === 'student') {
       fetchStudentAndClassrooms();
     } else {
@@ -106,6 +122,36 @@ useEffect(() => {
       description: `Failed to load video: ${selectedVideo?.videoId}`,
       variant: 'destructive',
     });
+  };
+
+  // Format date in IST
+  const formatDateInIST = (dateString) => {
+    if (!dateString) return 'N/A';
+    const date = parseISO(dateString);
+    const istDate = utcToZonedTime(date, 'Asia/Kolkata');
+    return format(istDate, 'dd MMM yyyy, h:mm a');
+  };
+
+  // Format schedule range in IST
+  const formatSchedule = (startDate, endDate) => {
+    if (!startDate || !endDate) return 'Not scheduled';
+    const start = formatDateInIST(startDate);
+    const end = formatDateInIST(endDate);
+    return `${start} - ${end.split(', ')[1]}`; // e.g., "26 Apr 2025, 12:00 PM - 12:30 PM"
+  };
+
+  // Get status badge variant
+  const getStatusVariant = (status) => {
+    switch (status) {
+      case 'active':
+        return 'success'; // Green
+      case 'scheduled':
+        return 'default'; // Blue
+      case 'expired':
+        return 'secondary'; // Gray
+      default:
+        return 'outline';
+    }
   };
 
   return (
@@ -139,21 +185,61 @@ useEffect(() => {
                 {classroom.videos.length === 0 ? (
                   <div className="text-gray-500">No videos available.</div>
                 ) : (
-                  <div className="space-y-4">
-                    {classroom.videos.map((video) => (
-                      <div key={video._id} className="flex items-center gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-primary-600 hover:text-primary-700"
-                          onClick={() => handlePlayVideo(video)}
-                        >
-                          <Play className="h-4 w-4 mr-1" />
-                          {video.title}
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Title</TableHead>
+                        <TableHead>Schedule (IST)</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {classroom.videos.map((video) => (
+                        <TableRow key={video._id}>
+                          <TableCell>{video.title}</TableCell>
+                          <TableCell>{video.startDate, video.endDate}</TableCell>
+                          <TableCell>
+                            <Badge variant={getStatusVariant(video.status)} className="capitalize">
+                              {video.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {video.status === 'expired' ? (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="text-gray-400 cursor-not-allowed"
+                                      disabled
+                                    >
+                                      <Play className="h-4 w-4 mr-1" />
+                                      Play
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    Your video is expired. Contact admin.
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-primary-600 hover:text-primary-700"
+                                onClick={() => handlePlayVideo(video)}
+                              >
+                                <Play className="h-4 w-4 mr-1" />
+                                Play
+                              </Button>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 )}
               </CardContent>
             </Card>

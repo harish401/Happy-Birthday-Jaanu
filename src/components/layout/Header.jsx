@@ -18,44 +18,147 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import ChangePasswordDialog from '@/components/ChangePasswordDialog';
 
+
 const Header = () => {
-  const { user, logout } = useAuth();
+  const { user, logout,  } = useAuth(); // Ensure token is available from AuthContext
+  const token= 'bhsjvjfsvnj837984098248929804vmnkdgkmdngd'
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [socket, setSocket] = useState(null);
 
-  // Initialize WebSocket for admins (enquiries) and students (classroom videos)
+  // Initialize WebSocket for admins and students (enquiries and classroom videos)
   useEffect(() => {
+    console.log('Auth user:', user, 'Token:', token); // Debug user and token
+
     let enquirySocket;
     let classroomSocket;
 
-    // Admin: Connect to /enquiries namespace for enquiry notifications
-    if (user?.role === 'admin') {
+    // Connect to /enquiries namespace for enquiry notifications
+    if (user?.role === 'admin' || user?.role === 'student') {
       enquirySocket = io('https://unique-mentors-backend-14d7.vercel.app/enquiries', {
-        auth: { token: user.token },
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 1000,
+        auth: { token: `Bearer ${token}` }, // Pass JWT token
       });
 
       enquirySocket.on('connect', () => {
         console.log('Connected to /enquiries namespace');
+        if (user?._id) {
+          enquirySocket.emit('join', user._id);
+          console.log('Emitted join for userId:', user._id);
+        } else {
+          console.error('No userId available for join');
+        }
       });
 
-      enquirySocket.on('newEnquiry', (enquiry) => {
-        setNotifications((prev) => [
-          { ...enquiry, isRead: false, type: 'enquiry' },
-          ...prev,
-        ]);
+      // Admin: Listen for new enquiries
+      if (user?.role === 'admin') {
+        enquirySocket.on('newEnquiry', (enquiry) => {
+          console.log('Received newEnquiry:', enquiry);
+          setNotifications((prev) => [
+            { ...enquiry, isRead: false, type: 'enquiry' },
+            ...prev,
+          ]);
+          toast({
+            title: 'New Enquiry',
+            description: `New enquiry: ${enquiry.subject}`,
+          });
+        });
+      }
+
+      // Student: Listen for enquiry updates
+      if (user?.role === 'student') {
+        enquirySocket.on('enquiryUpdated', (enquiry) => {
+          console.log('Received enquiryUpdated:', enquiry);
+          setNotifications((prev) => [
+            {
+              _id: enquiry._id,
+              title: `Enquiry Updated: ${enquiry.subject}`,
+              isRead: false,
+              createdAt: new Date(enquiry.updatedAt || enquiry.createdAt),
+              type: 'enquiry',
+              status: enquiry.status,
+            },
+            ...prev,
+          ]);
+          toast({
+            title: 'Enquiry Updated',
+            description: `Your enquiry "${enquiry.subject}" has been updated to ${enquiry.status}`,
+          });
+        });
+      }
+
+      enquirySocket.on('connect_error', (error) => {
+        console.error('Enquiry socket connection error:', error.message);
         toast({
-          title: 'New Enquiry',
-          description: `New enquiry: ${enquiry.subject}`,
+          title: 'Connection Error',
+          description: 'Failed to connect to enquiry notifications',
+          variant: 'destructive',
         });
       });
 
-      enquirySocket.on('connect_error', (error) => {
-        console.error('Enquiry socket connection error:', error);
+      setSocket(enquirySocket);
+    }
+
+    // Student: Connect to root namespace for classroom video notifications
+    if (user?.role === 'student' && user?._id && token) {
+      classroomSocket = io('https://unique-mentors-backend-14d7.vercel.app', {
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 1000,
+        auth: { token: `Bearer ${token}` }, // Pass JWT token
       });
 
-      // Fetch initial open enquiries
+      classroomSocket.on('connect', () => {
+        console.log('Connected to root namespace');
+        classroomSocket.emit('join', user._id);
+        console.log('Emitted join for userId:', user._id);
+      });
+
+      classroomSocket.on('newVideo', (notification) => {
+        console.log('Received newVideo:', notification);
+        setNotifications((prev) => [
+          {
+            _id: notification._id,
+            title: notification.title,
+            isRead: false,
+            createdAt: new Date(notification.createdAt),
+            type: 'video',
+            classroomId: notification.classroomId,
+            status: notification.status,
+          },
+          ...prev,
+        ]);
+        toast({
+          title: 'New Video',
+          description: `Video "${notification.title}" added to your classroom`,
+        });
+      });
+
+      classroomSocket.on('connect_error', (error) => {
+        console.error('Classroom socket connection error:', error.message);
+        toast({
+          title: 'Connection Error',
+          description: 'Failed to connect to notifications server',
+          variant: 'destructive',
+        });
+      });
+
+      classroomSocket.on('error', (error) => {
+        console.error('Classroom socket error:', error.message);
+        toast({
+          title: 'Socket Error',
+          description: error.message,
+          variant: 'destructive',
+        });
+      });
+    }
+
+    // Admin: Fetch initial open enquiries
+    if (user?.role === 'admin') {
       const fetchOpenEnquiries = async () => {
         try {
           const data = await enquiryService.getAllEnquiries();
@@ -72,43 +175,7 @@ const Header = () => {
           });
         }
       };
-
       fetchOpenEnquiries();
-    }
-
-    // Student: Connect to root namespace for classroom video notifications
-    if (user?.role === 'student') {
-      classroomSocket = io('https://unique-mentors-backend-14d7.vercel.app', {
-        auth: { token: user.token },
-      });
-
-      classroomSocket.on('connect', () => {
-        console.log('Connected to root namespace');
-        classroomSocket.emit('join', user.userId); // Changed from user.sub to user.userId
-      });
-
-      classroomSocket.on('newVideo', (notification) => {
-        console.log('Received newVideo:', notification);
-        setNotifications((prev) => [
-          {
-            _id: `${notification.classroomId}-${notification.videoId}`,
-            title: `New video: ${notification.title}`,
-            isRead: false,
-            createdAt: new Date(notification.createdAt),
-            type: 'video',
-            classroomId: notification.classroomId,
-          },
-          ...prev,
-        ]);
-        toast({
-          title: 'New Video',
-          description: `Video "${notification.title}" added to your classroom`,
-        });
-      });
-
-      classroomSocket.on('connect_error', (error) => {
-        console.error('Classroom socket connection error:', error);
-      });
     }
 
     // Cleanup WebSocket connections
@@ -116,7 +183,20 @@ const Header = () => {
       if (enquirySocket) enquirySocket.disconnect();
       if (classroomSocket) classroomSocket.disconnect();
     };
-  }, [user, toast]);
+  }, [user, token, toast]);
+
+  // Debug notifications
+  useEffect(() => {
+    console.log('Notifications state:', notifications);
+  }, [notifications]);
+
+  // Test toast
+  const testNotification = () => {
+    toast({
+      title: 'Test Notification',
+      description: 'This is a test toast',
+    });
+  };
 
   // Mark notification as read
   const markAsRead = (id) => {
@@ -133,9 +213,9 @@ const Header = () => {
   // Handle click on notification
   const handleNotificationClick = (notification) => {
     if (notification.type === 'enquiry') {
-      navigate('/admin-enquiries');
+      navigate(user?.role === 'admin' ? '/admin-enquiries' : '/student-enquiries');
     } else if (notification.type === 'video') {
-      navigate('/student-classrooms');
+      navigate(`/student-classrooms/${notification.classroomId}`); // Navigate to specific classroom
     }
     markAsRead(notification._id);
   };
@@ -158,75 +238,77 @@ const Header = () => {
 
       <div className="flex items-center gap-3">
         {(user?.role === 'admin' || user?.role === 'student') && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="relative">
-                <Bell className="h-5 w-5" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 h-2 w-2 bg-destructive rounded-full"></span>
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80">
-              <DropdownMenuLabel className="flex justify-between items-center">
-                <span>Notifications</span>
-                {notifications.length > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={clearNotifications}
-                    className="text-xs text-muted-foreground"
-                  >
-                    Clear All
-                  </Button>
-                )}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {notifications.length === 0 ? (
-                <DropdownMenuItem className="text-muted-foreground text-sm">
-                  No new notifications
-                </DropdownMenuItem>
-              ) : (
-                notifications.map((notif) => (
-                  <DropdownMenuItem
-                    key={notif._id}
-                    onClick={() => handleNotificationClick(notif)}
-                    className={cn(
-                      'flex flex-col items-start py-2 cursor-pointer',
-                      notif.isRead ? 'bg-muted' : 'bg-background'
-                    )}
-                  >
-                    <span className="font-medium">
-                      {notif.type === 'enquiry' ? notif.subject : notif.title}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {notif.type === 'enquiry'
-                        ? notif.student
-                          ? `From: ${notif.student.name}`
-                          : 'Anonymous'
-                        : 'New classroom video'}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {new Date(notif.createdAt).toLocaleString()}
-                    </span>
-                    {!notif.isRead && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="mt-1 text-xs"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          markAsRead(notif._id);
-                        }}
-                      >
-                        Mark as Read
-                      </Button>
-                    )}
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="relative">
+                  <Bell className="h-5 w-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1 right-1 h-2 w-2 bg-destructive rounded-full"></span>
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-80">
+                <DropdownMenuLabel className="flex justify-between items-center">
+                  <span>Notifications</span>
+                  {notifications.length > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={clearNotifications}
+                      className="text-xs text-muted-foreground"
+                    >
+                      Clear All
+                    </Button>
+                  )}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {notifications.length === 0 ? (
+                  <DropdownMenuItem className="text-muted-foreground text-sm">
+                    No new notifications
                   </DropdownMenuItem>
-                ))
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                ) : (
+                  notifications.map((notif) => (
+                    <DropdownMenuItem
+                      key={notif._id}
+                      onClick={() => handleNotificationClick(notif)}
+                      className={cn(
+                        'flex flex-col items-start py-2 cursor-pointer',
+                        notif.isRead ? 'bg-muted' : 'bg-background'
+                      )}
+                    >
+                      <span className="font-medium">{notif.title}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {notif.type === 'enquiry'
+                          ? notif.status
+                            ? `Status: ${notif.status}${notif.subject ? ` - ${notif.subject}` : ''}${
+                                notif.student?.name ? ` by ${notif.student.name}` : ''
+                              }`
+                            : 'New enquiry'
+                          : `Video status: ${notif.status}`}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(notif.createdAt).toLocaleString()}
+                      </span>
+                      {!notif.isRead && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="mt-1 text-xs"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            markAsRead(notif._id);
+                          }}
+                        >
+                          Mark as Read
+                        </Button>
+                      )}
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         )}
 
         <DropdownMenu>

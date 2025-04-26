@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import MainLayout from '@/components/layout/MainLayout';
-import { Loader2, Plus, Trash2, Play, ChevronDown, ChevronRight } from 'lucide-react';
+import { Loader2, Plus, Trash2, Play, ChevronDown, ChevronRight,Calendar } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import {
@@ -41,6 +41,7 @@ import { Badge } from '@/components/ui/badge';
 import Vimeo from '@u-wave/react-vimeo';
 import classroomService from '@/lib/classroomService';
 import { cn } from '@/lib/utils';
+import ScheduleClassDialog from './ScheduleClass';
 
 const Classrooms = () => {
   const { user } = useAuth();
@@ -293,7 +294,16 @@ const Classrooms = () => {
       [key]: !prev[key]
     }));
   };
-
+  const [isScheduleDialogOpen, setIsScheduleDialogOpen] = useState(false);
+  const [videoToSchedule, setVideoToSchedule] = useState(null);
+  
+  // Add this function to handle scheduling
+  const handleScheduleVideo = (video, classroomId) => {
+    setVideoToSchedule(video);
+    setSelectedClassroomId(classroomId);
+    setIsScheduleDialogOpen(true);
+  };
+  
   return (
     <MainLayout requiredRole="admin">
       <div className="mb-6 flex justify-between items-center">
@@ -411,6 +421,15 @@ const Classrooms = () => {
                                                 <Play className="h-4 w-4 mr-1" />
                                                 Play
                                               </Button>
+                                              <Button
+      variant="outline"
+      size="sm"
+      className="text-blue-600 hover:text-blue-700"
+      onClick={() => handleScheduleVideo(video, classroom._id)}
+    >
+      <Calendar className="h-4 w-4 mr-1" />
+      Schedule
+    </Button>
                                               <Button
                                                 variant="destructive"
                                                 size="sm"
@@ -702,6 +721,19 @@ const Classrooms = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ScheduleClassDialog
+  open={isScheduleDialogOpen}
+  onOpenChange={setIsScheduleDialogOpen}
+  classroomId={selectedClassroomId}
+  video={videoToSchedule}
+  onScheduled={(updatedClassroom) => {
+    const updatedClassrooms = classrooms.map(cls => 
+      cls._id === selectedClassroomId ? updatedClassroom : cls
+    );
+    setClassrooms(updatedClassrooms);
+    groupClassrooms(updatedClassrooms);
+  }}
+/>
     </MainLayout>
   );
 };
