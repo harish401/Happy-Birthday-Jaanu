@@ -21,6 +21,9 @@ import AdminEnquiries from "./pages/AdminEnquiries";
 import Classrooms from "./pages/ClassRoom";
 import StudentClassrooms from "./pages/StudentClassroom";
 import StudentDashboard from "./pages/StudentDashboard";
+import Landing from "./Landing";
+import FinishingSchool from "./Landing/FinishingSchools";
+import ProfessionalServices from "./Landing/ProfessionalServices";
 
 const queryClient = new QueryClient();
 
@@ -33,9 +36,10 @@ const App = () => (
         <AuthProvider>
           <Routes>
             {/* Public routes */}
-            <Route path="/" element={<Login />} />
+            <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
-            
+            <Route path="/finishing-school" element={<FinishingSchool />} />
+            <Route path="/professional-services" element={<ProfessionalServices />} />
             {/* Protected routes */}
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/student-dashboard" element={<StudentDashboard />} />
@@ -44,7 +48,7 @@ const App = () => (
             <Route path="/students" element={<Students />} />
             <Route path='/classroom' element={<Classrooms/>} />
             <Route path='/student-classroom' element={<StudentClassrooms/>} />
-            
+          
             <Route path="/staff" element={<Staff />} />
             <Route path="/student-profile" element={<StudentProfile />} />
             <Route path="/staff-profile" element={<StaffProfile />} />
