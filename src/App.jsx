@@ -20,6 +20,7 @@ import Enquiries from "./pages/Enquiries";
 import AdminEnquiries from "./pages/AdminEnquiries";
 import Classrooms from "./pages/ClassRoom";
 import StudentClassrooms from "./pages/StudentClassroom";
+import StudentDashboard from "./pages/StudentDashboard";
 
 const queryClient = new QueryClient();
 
@@ -37,6 +38,7 @@ const App = () => (
             
             {/* Protected routes */}
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/student-dashboard" element={<StudentDashboard />} />
             <Route path="/departments" element={<Departments />} />
             <Route path="/batches" element={<Batches />} />
             <Route path="/students" element={<Students />} />

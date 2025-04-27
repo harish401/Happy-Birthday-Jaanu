@@ -654,7 +654,7 @@ const Classrooms = () => {
               </Button>
               <Button
                 type="submit"
-                className="bg-primary-600 hover:bg-primary-700 text-white"
+                className=" hover:bg-[#1e2737] text-white"
                 disabled={isSubmitting || (!videoFormData.videoId && !videoFormData.file)}
               >
                 {isSubmitting ? (

@@ -23,6 +23,13 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
       title: 'Dashboard',
       href: '/dashboard',
       icon: <LayoutDashboard className="h-5 w-5" />,
+      requiredRole: 'admin',
+    },
+    {
+      title: 'Dashboard',
+      href: '/student-dashboard',
+      icon: <LayoutDashboard className="h-5 w-5" />,
+      requiredRole: 'student',
     },
     {
       title: 'Departments',
