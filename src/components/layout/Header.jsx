@@ -27,7 +27,7 @@ const Header = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [socket, setSocket] = useState(null);
-
+// const API_URL =import.meta.env.VITE_API_URL;
   // Initialize WebSocket for admins and students (enquiries and classroom videos)
   useEffect(() => {
     console.log('Auth user:', user, 'Token:', token); // Debug user and token
@@ -37,7 +37,7 @@ const Header = () => {
 
     // Connect to /enquiries namespace for enquiry notifications
     if (user?.role === 'admin' || user?.role === 'student') {
-      enquirySocket = io('https://unique-mentors-backend-14d7.vercel.app/enquiries', {
+      enquirySocket = io(`http://localhost:3000/enquiries`, { 
         reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
@@ -105,11 +105,11 @@ const Header = () => {
 
     // Student: Connect to root namespace for classroom video notifications
     if (user?.role === 'student' && user?._id && token) {
-      classroomSocket = io('https://unique-mentors-backend-14d7.vercel.app', {
+      classroomSocket = io(`http://localhost:3000`, {
         reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
-        auth: { token: `Bearer ${token}` }, // Pass JWT token
+        // auth: { token: `Bearer ${token}` }, // Pass JWT token
       });
 
       classroomSocket.on('connect', () => {
