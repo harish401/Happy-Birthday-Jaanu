@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTerms } from '../../contexts/TermContext';
 import {
   LayoutDashboard,
   GraduationCap,
@@ -12,11 +13,13 @@ import {
   Menu,
   X,
   Mail,
+  FileText
 } from 'lucide-react';
 
 const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleSidebar }) => {
   const location = useLocation();
   const { user } = useAuth();
+  const { termsAndConditions } = useTerms();
 
   const sidebarItems = [
     {
@@ -48,6 +51,18 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
       href: '/students',
       icon: <GraduationCap className="h-5 w-5" />,
       requiredRole: 'admin',
+    },
+    {
+      title: 'Exams',
+      href: '/exams',
+      icon: <FileText className="h-5 w-5" />,
+      requiredRole: 'admin',
+    },
+    {
+      title: 'Exams',
+      href: '/student-exams',
+      icon: <FileText className="h-5 w-5" />,
+      requiredRole: 'student',
     },
     {
       title: 'Staff',
@@ -127,25 +142,41 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
       </div>
 
       <nav className={cn('px-2 pb-8', isExpanded ? 'block' : 'flex flex-col items-center')}>
-        {filteredItems.map((item) => (
-          <Link
-            key={item.href}
-            to={item.href}
-            onClick={() => isMobileSidebarOpen && toggleMobileSidebar()}
-            className={cn(
-              'flex items-center h-10 mb-1 text-sm rounded-md transition-colors',
-              isExpanded ? 'px-4' : 'px-2 justify-center',
-              location.pathname === item.href
-                ? 'bg-primary text-primary-foreground font-medium'
-                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-            )}
-          >
-            {item.icon}
-            <span className={cn('ml-3', !isExpanded && 'hidden')}>
-              {item.title}
-            </span>
-          </Link>
-        ))}
+        {filteredItems.map((item) => {
+          // Allow navigation to Student Profile and Settings regardless of termsAndConditions for students
+          const isDisabled = user?.role === 'student' && 
+                            !termsAndConditions && 
+                            item.href !== '/student-profile' && 
+                            item.href !== '/settings';
+          return (
+            <Link
+              key={item.href}
+              to={isDisabled ? '#' : item.href}
+              title={isDisabled ? "Accept Terms and Conditions to access this page" : ""}
+              onClick={(e) => {
+                if (isDisabled) {
+                  e.preventDefault();
+                  return;
+                }
+                if (isMobileSidebarOpen) toggleMobileSidebar();
+              }}
+              className={cn(
+                'flex items-center h-10 mb-1 text-sm rounded-md transition-colors',
+                isExpanded ? 'px-4' : 'px-2 justify-center',
+                location.pathname === item.href && !isDisabled
+                  ? 'bg-primary text-primary-foreground font-medium'
+                  : isDisabled
+                  ? 'text-muted-foreground opacity-50 cursor-not-allowed'
+                  : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+              )}
+            >
+              {item.icon}
+              <span className={cn('ml-3', !isExpanded && 'hidden')}>
+                {item.title}
+              </span>
+            </Link>
+          );
+        })}
       </nav>
 
       <div
