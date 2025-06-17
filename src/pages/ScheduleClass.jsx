@@ -1,5 +1,5 @@
 // ScheduleClassDialog.jsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import {
@@ -15,17 +15,72 @@ import { Label } from '@/components/ui/label';
 import { Loader2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select';
+
 import classroomService from '@/lib/classroomService';
 import { useToast } from '@/components/ui/use-toast';
+import MultiSelect from '@/components/ui/multiselect';
 
 const ScheduleClassDialog = ({ open, onOpenChange, classroomId, video, onScheduled }) => {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loadingData, setLoadingData] = useState(true);
+  const [schedulingType, setSchedulingType] = useState('all');
   const [startDate, setStartDate] = useState(new Date());
-  const [endDate, setEndDate] = useState(new Date(new Date().getTime() + 30 * 60000)); // Default to 30 minutes later
+  const [endDate, setEndDate] = useState(new Date(new Date().getTime() + 30 * 60000));
   const [startTime, setStartTime] = useState('12:00');
   const [endTime, setEndTime] = useState('12:30');
   const [calendarOpen, setCalendarOpen] = useState({ start: false, end: false });
+  
+  // Data for selection
+  const [batches, setBatches] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [students, setStudents] = useState([]);
+  
+  // Selected values
+  const [selectedBatches, setSelectedBatches] = useState([]);
+  const [selectedDepartments, setSelectedDepartments] = useState([]);
+  const [selectedStudents, setSelectedStudents] = useState([]);
+
+  // Fetch data on dialog open
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!open) return;
+      
+      try {
+        setLoadingData(true);
+        const [batchesRes, departmentsRes, studentsRes] = await Promise.all([
+          classroomService.getBatches(),
+          classroomService.getDepartments(),
+          classroomService.getStudents()
+        ]);
+        
+        setBatches(batchesRes.map(b => ({ value: b._id, label: b.year })));
+        setDepartments(departmentsRes.map(d => ({ value: d._id, label: d.name })));
+        setStudents(studentsRes.map(s => ({ 
+          value: s._id, 
+          label: `${s.name} (${s.rollNumber})` 
+        })));
+      } catch (error) {
+        console.error('Failed to fetch data:', error);
+        toast({
+          title: 'Error',
+          description: 'Failed to load scheduling options',
+          variant: 'destructive',
+        });
+      } finally {
+        setLoadingData(false);
+      }
+    };
+
+    fetchData();
+  }, [open]);
 
   // Convert to ISO string with Indian timezone offset
   const getISODateWithIndianTime = (date, timeString) => {
@@ -44,10 +99,18 @@ const ScheduleClassDialog = ({ open, onOpenChange, classroomId, video, onSchedul
         videoId: video.videoId,
         title: video.title,
         startDate: getISODateWithIndianTime(startDate, startTime),
-        endDate: getISODateWithIndianTime(endDate, endTime)
+        endDate: getISODateWithIndianTime(endDate, endTime),
+        schedulingType,
+        batches: schedulingType === 'batch' ? selectedBatches : undefined,
+        departments: schedulingType === 'department' ? selectedDepartments : undefined,
+        specificStudents: schedulingType === 'specific' ? selectedStudents : undefined
       };
       
-      const response = await classroomService.scheduleVideoClass(classroomId,video.videoId,  scheduleData);
+      const response = await classroomService.scheduleVideoClass(
+        classroomId, 
+        video.videoId, 
+        scheduleData
+      );
       
       toast({
         title: 'Success',
@@ -68,17 +131,92 @@ const ScheduleClassDialog = ({ open, onOpenChange, classroomId, video, onSchedul
     }
   };
 
+  const renderSchedulingOptions = () => {
+    switch (schedulingType) {
+      case 'batch':
+        return (
+          <div className="space-y-2">
+            <Label>Select Batches</Label>
+            <MultiSelect
+              options={batches}
+              selected={selectedBatches}
+              onChange={setSelectedBatches}
+              placeholder="Select batches..."
+              disabled={loadingData}
+            />
+          </div>
+        );
+      
+      case 'department':
+        return (
+          <div className="space-y-2">
+            <Label>Select Departments</Label>
+            <MultiSelect
+              options={departments}
+              selected={selectedDepartments}
+              onChange={setSelectedDepartments}
+              placeholder="Select departments..."
+              disabled={loadingData}
+            />
+          </div>
+        );
+      
+      case 'specific':
+        return (
+          <div className="space-y-2">
+            <Label>Select Students</Label>
+            <MultiSelect
+              options={students}
+              selected={selectedStudents}
+              onChange={setSelectedStudents}
+              placeholder="Select students..."
+              disabled={loadingData}
+            />
+          </div>
+        );
+      
+      default:
+        return (
+          <div className="text-sm text-gray-500 italic">
+            This class will be available to all students
+          </div>
+        );
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Schedule Live Class</DialogTitle>
           <DialogDescription>
-            Set the start and end time for "{video?.title}"
+            Set access and timing for "{video?.title}"
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
-          <div className="space-y-4 py-4">
+          <div className="space-y-4 py-2">
+            {/* Scheduling Type */}
+            <div className="space-y-2">
+              <Label>Access Type</Label>
+              <Select 
+                value={schedulingType} 
+                onValueChange={setSchedulingType}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select access type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Students</SelectItem>
+                  <SelectItem value="batch">Specific Batches</SelectItem>
+                  <SelectItem value="department">Specific Departments</SelectItem>
+                  <SelectItem value="specific">Specific Students</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Dynamic Scheduling Options */}
+            {renderSchedulingOptions()}
+
             {/* Start Date and Time */}
             <div className="space-y-2">
               <Label>Start Date and Time (Indian Time)</Label>
@@ -147,7 +285,7 @@ const ScheduleClassDialog = ({ open, onOpenChange, classroomId, video, onSchedul
               </div>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="mt-4">
             <Button
               type="button"
               variant="outline"
@@ -159,7 +297,7 @@ const ScheduleClassDialog = ({ open, onOpenChange, classroomId, video, onSchedul
             <Button
               type="submit"
               className="bg-primary-600 hover:bg-primary-700 text-white"
-              disabled={isSubmitting}
+              disabled={isSubmitting || loadingData}
             >
               {isSubmitting ? (
                 <>

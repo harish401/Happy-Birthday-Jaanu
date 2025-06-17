@@ -703,6 +703,7 @@ const StudentProfile = () => {
         title: 'Success',
         description: 'Profile updated successfully!',
       });
+      Navigate('/student-dashboard'); // Redirect to dashboard after successful update
     } catch (error) {
       console.error('Failed to update profile:', error);
       toast({
@@ -711,6 +712,7 @@ const StudentProfile = () => {
         variant: 'destructive',
       });
     } finally {
+
       setIsSubmitting(false);
     }
   };

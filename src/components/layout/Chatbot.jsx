@@ -1,342 +1,606 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Send, MessageSquare, X, Image, Mic } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
-import Markdown from 'react-markdown';
+import { Send, Mic, X, Download, MessageSquare, Copy, CheckCircle } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { tomorrow } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useToast } from '@/components/ui/use-toast';
+import { Slider } from '@/components/ui/slider';
 
-const Chatbot = () => {
-  const { user } = useAuth();
+const medicalCategories = [
+  'Anatomy',
+  'Physiology',
+  'Biochemistry',
+  'Pharmacology',
+  'Pathology',
+  'Microbiology',
+  'Internal Medicine',
+  'Surgery',
+  'Obstetrics & Gynecology',
+  'Pediatrics',
+  'Psychiatry',
+  'Dermatology',
+  'Ophthalmology',
+  'ENT',
+  'Orthopedics',
+  'Radiology',
+  'Anesthesiology',
+  'Emergency Medicine',
+  'Neurology',
+  'Cardiology'
+];
+
+const MedicalQuestionGenerator = () => {
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [image, setImage] = useState(null);
-  const [useVoice, setUseVoice] = useState(false);
-  const scrollAreaRef = useRef(null);
-  const fileInputRef = useRef(null);
-
-  // System prompts
-  const studentPrompt = `
-You are a friendly assistant for students in the UniqueMentors app, a school management platform. Guide students on using features like:
-- **Profile** (/student-profile): Update details via PATCH /students/:id.
-- **Exams** (/student-exams): View schedules (GET /exam-schedules/student/:studentId), take exams (POST /exam-attempts/:examScheduleId/start), check results (GET /exam-attempts/:attemptId/results).
-- **Classrooms** (/student-classroom): Join classes (GET /classrooms/batch/:batchId), view videos.
-- **Enquiries** (/enquiries): Submit queries (POST /enquiries).
-Provide step-by-step instructions in markdown (e.g., **Steps**, - Lists). Keep responses clear, encouraging, and jargon-free. Redirect unrelated queries to app features or /enquiries.
-  `;
-  const adminPrompt = `
-You are an expert assistant for UniqueMentors app administrators, specializing in creating medicine-related questions and question papers. Use backend endpoints:
-- POST /questions: Create a question ({ text, options, correctAnswer, department, subject, topic, difficulty }).
-- POST /question-papers: Create a paper ({ title, duration, department, questions }).
-- POST /exam-schedules: Schedule exams ({ questionPaper, startTime, endTime, batches }).
-Generate medical questions (e.g., pharmacology, anatomy) in multiple-choice, true/false, or short-answer formats. For each, provide:
-- **Question**: The question text.
-- **Options**: Choices (for MCQ) or answer.
-- **Correct Answer**: The correct choice.
-- **Explanation**: Brief rationale.
-- **Steps to Add**: Instructions for /exams/create-question, /exams/create-question-paper.
-- **YouTube Videos**: Suggest 2-3 relevant educational videos with titles and hypothetical links (e.g., https://youtube.com/watch?v=example).
-For image inputs, analyze medical diagrams (e.g., heart, bones) and propose relevant questions. Use markdown (e.g., ## Question, - Options, **Explanation**). Keep responses professional, concise, and compatible with the backend schema.
-  `;
-  const voicePrompt = `
-You are a voice assistant for UniqueMentors students. Convert student prompt responses into concise, friendly speech for audio delivery. Use natural sentences, avoid markdown/lists, and confirm voice requests. Example: "To take an exam, go to the student exams page, pick an exam, and click start."
-  `;
-
-  // Determine model and prompt
-  const model = useVoice ? 'openai-audio' : user?.role === 'admin' ? 'sur' : 'openai';
-  const systemPrompt = useVoice ? voicePrompt : user?.role === 'admin' ? adminPrompt : studentPrompt;
-
-  // Scroll to bottom
-  useEffect(() => {
-    if (scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
-    }
-  }, [messages]);
+  const [jsonData, setJsonData] = useState(null);
+  const [isListening, setIsListening] = useState(false);
+  const [category, setCategory] = useState('');
+  const [questionCount, setQuestionCount] = useState(10);
+  const [copied, setCopied] = useState(false);
+  const [activeTab, setActiveTab] = useState('chat');
+  const messagesEndRef = useRef(null);
+  const recognitionRef = useRef(null);
 
   // Initialize welcome message
   useEffect(() => {
-    if (user) {
-      setMessages([
-        {
-          role: 'assistant',
-          content:
-            user.role === 'admin'
-              ? '## Welcome, Admin!\nI’m here to help create medicine-related questions and question papers using Sur AI. Ask for pharmacology questions, analyze medical images, or request question papers. Example: "Create a pharmacology question" or upload a diagram.'
-              : '## Welcome, Student!\nI’m your guide for the UniqueMentors app. Ask how to navigate to exams, classrooms, or your profile. Try: "How do I take an exam?" or toggle voice mode for audio responses!',
-        },
-      ]);
-    }
-  }, [user]);
+    const welcomeMessage = {
+      id: Date.now(),
+      role: 'assistant',
+      content: `## Welcome to the Medical Question Generator\n\nI can help you create professional medical question papers in JSON format. You can:\n\n- Type "Generate [number] [category] questions" (e.g., "Generate 25 Pharmacology questions")\n- Use the category buttons below and adjust the question count\n- Ask for a specific format or difficulty level\n\nHow may I assist you today?`
+    };
+    setMessages([welcomeMessage]);
+  }, []);
 
-  // Handle image upload
-  const handleImageUpload = (e) => {
-    const file = e.target.files[0];
-    if (file && file.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = () => setImage(reader.result);
-      reader.readAsDataURL(file);
+  // Scroll to bottom on new messages
+  useEffect(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages]);
+
+  // Reset copied state after 2 seconds
+  useEffect(() => {
+    if (copied) {
+      const timer = setTimeout(() => setCopied(false), 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [copied]);
+
+  const engineerPrompt = (category, count) => {
+    return `You are a professional medical question creator for exams and assessments. 
+    
+Task: Create ${count} high-quality multiple-choice questions on ${category} for medical students.
+
+Instructions:
+1. Generate exactly ${count} questions on ${category}
+2. Each question should have exactly 4 options with ONE correct answer
+3. Vary difficulty levels (easy, moderate, difficult)
+4. Cover different subtopics within ${category}
+5. Format as proper JSON array following this exact schema:
+[
+  {
+    "text": "Question text here?",
+    "options": ["Option A", "Option B", "Option C", "Option D"],
+    "correctAnswer": "Option that matches EXACTLY one of the options"
+  }
+]
+
+6. Ensure correctAnswer EXACTLY matches one of the options string
+7. Return ONLY the JSON array - no explanations before or after
+8. Questions should be factually accurate for medical education
+9. Use clear, concise language appropriate for medical students
+
+Return the complete JSON array of ${count} questions.`;
+  };
+
+  const handleSendMessage = async () => {
+    if (!input.trim() && !category) return;
+    
+    let userMessage = input;
+    if (category) {
+      userMessage = `Generate ${questionCount} ${category} questions`;
+      setCategory('');
+    }
+    
+    // Add user message to chat
+    const newUserMessage = { id: Date.now(), role: 'user', content: userMessage };
+    setMessages(prev => [...prev, newUserMessage]);
+    setInput('');
+    setIsLoading(true);
+    
+    // Check for question generation intent
+    const questionMatch = userMessage.match(/generate\s+(\d+)?\s*(\w+(?:\s+\w+)*)\s+questions/i);
+    
+    if (questionMatch) {
+      const requestedCount = parseInt(questionMatch[1]) || questionCount;
+      const requestedCategory = questionMatch[2];
+      
+      // Add processing message
+      setMessages(prev => [
+        ...prev, 
+        { 
+          id: Date.now(), 
+          role: 'assistant', 
+          content: `Generating ${requestedCount} ${requestedCategory} questions. This may take a moment...`, 
+          isProcessing: true 
+        }
+      ]);
+      
+      await generateQuestions(requestedCategory, requestedCount);
     } else {
+      // Handle regular chat
+      const prompt = `You are a medical question paper generation assistant. The user says: "${userMessage}". 
+      If they're asking about generating medical questions, guide them to use the format "Generate [number] [category] questions". 
+      If they're asking about medical topics, provide helpful information. Use markdown formatting for your response.`;
+      
+      try {
+        const encodedPrompt = encodeURIComponent(prompt);
+        const response = await fetch(`https://text.pollinations.ai/${encodedPrompt}?model=mistral&private=true`);
+        const data = await response.text();
+        
+        // Remove any processing messages
+        setMessages(prev => prev.filter(msg => !msg.isProcessing));
+        
+        setMessages(prev => [
+          ...prev, 
+          { id: Date.now(), role: 'assistant', content: data }
+        ]);
+      } catch (error) {
+        console.error('Error fetching chat response:', error);
+        toast({
+          title: "Error",
+          description: "Failed to get a response. Please try again.",
+          variant: "destructive"
+        });
+        
+        // Remove any processing messages
+        setMessages(prev => prev.filter(msg => !msg.isProcessing));
+      }
+    }
+    
+    setIsLoading(false);
+  };
+
+  const generateQuestions = async (requestedCategory, requestedCount) => {
+    try {
+      const prompt = engineerPrompt(requestedCategory, requestedCount);
+      const encodedPrompt = encodeURIComponent(prompt);
+      
+      const response = await fetch(`https://text.pollinations.ai/${encodedPrompt}?model=mistral&json=true&private=true`);
+      const data = await response.text();
+      
+      // Try to parse the JSON
+      let parsedJson;
+      try {
+        // Find JSON content - looking for array pattern
+        const jsonMatch = data.match(/\[\s*\{[\s\S]*\}\s*\]/);
+        const jsonContent = jsonMatch ? jsonMatch[0] : data;
+        parsedJson = JSON.parse(jsonContent);
+      } catch (e) {
+        console.error('JSON parsing error:', e);
+        parsedJson = { error: "Could not parse JSON", raw: data };
+      }
+      
+      // Remove any processing messages
+      setMessages(prev => prev.filter(msg => !msg.isProcessing));
+      
+      // Format for display
+      setJsonData(parsedJson);
+      
+      setMessages(prev => [
+        ...prev, 
+        { 
+          id: Date.now(), 
+          role: 'assistant', 
+          content: `### ${requestedCount} ${requestedCategory} Questions Generated\n\nYou can download this JSON file or copy it to your clipboard.`,
+          hasJson: true
+        }
+      ]);
+      
+      // Switch to JSON tab automatically
+      setActiveTab('json');
+      
+    } catch (error) {
+      console.error('Error generating questions:', error);
+      
+      // Remove any processing messages
+      setMessages(prev => prev.filter(msg => !msg.isProcessing));
+      
+      setMessages(prev => [
+        ...prev, 
+        { 
+          id: Date.now(), 
+          role: 'assistant', 
+          content: "I encountered an error while generating questions. Please try again or try with a different category."
+        }
+      ]);
+      
       toast({
-        title: 'Error',
-        description: 'Please upload a valid image',
-        variant: 'destructive',
+        title: "Error",
+        description: "Failed to generate questions. Please try again.",
+        variant: "destructive"
       });
     }
   };
 
-  // Send message
-  const sendMessage = async () => {
-    if (!input.trim() && !image) return;
-    if (!user) {
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
+
+  const handleCategorySelect = (selectedCategory) => {
+    setCategory(selectedCategory);
+    
+    // Add category selection message
+    setMessages(prev => [
+      ...prev,
+      {
+        id: Date.now(),
+        role: 'user',
+        content: `Selected category: ${selectedCategory}`
+      },
+      {
+        id: Date.now() + 1,
+        role: 'assistant',
+        content: `You've selected **${selectedCategory}**. Use the slider below to set the number of questions, then click send or press Enter to generate.`
+      }
+    ]);
+  };
+
+  const downloadJson = () => {
+    if (!jsonData) return;
+    
+    const blob = new Blob([JSON.stringify(jsonData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `medical_questions_${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    toast({
+      title: "Success",
+      description: "JSON file downloaded successfully",
+    });
+  };
+
+  const copyToClipboard = () => {
+    if (!jsonData) return;
+    
+    navigator.clipboard.writeText(JSON.stringify(jsonData, null, 2))
+      .then(() => {
+        setCopied(true);
+        toast({
+          title: "Copied",
+          description: "JSON copied to clipboard",
+        });
+      })
+      .catch(() => {
+        toast({
+          title: "Error",
+          description: "Failed to copy to clipboard",
+          variant: "destructive"
+        });
+      });
+  };
+
+  // Handle speech recognition
+  const toggleSpeechRecognition = () => {
+    if (isListening) {
+      stopListening();
+    } else {
+      startListening();
+    }
+  };
+
+  const startListening = () => {
+    if (!('webkitSpeechRecognition' in window)) {
       toast({
-        title: 'Error',
-        description: 'Please log in to use the chatbot',
-        variant: 'destructive',
+        title: "Not Supported",
+        description: "Speech recognition is not supported in your browser",
+        variant: "destructive"
       });
       return;
     }
 
-    // Prepare content
-    const content = image
-      ? [{ type: 'text', text: input || 'Analyze this medical diagram and suggest a question.' }, { type: 'image_url', image_url: { url: image } }]
-      : input;
-
-    // Add user message
-    const newMessages = [...messages, { role: 'user', content: input || 'Uploaded an image' }];
-    setMessages(newMessages);
-    setInput('');
-    setImage(null);
-    setIsLoading(true);
-
-    try {
-      const response = await fetch('https://text.pollinations.ai/openai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            ...newMessages.map((msg) => ({
-              role: msg.role,
-              content: typeof msg.content === 'string' ? msg.content : msg.content[0].text,
-            })),
-          ],
-          stream: true,
-          private: false,
-          ...(useVoice && { voice: 'nova' }),
-          ...(image && { messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content }] }),
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch response from AI');
-      }
-
-      // Handle streaming
-      const reader = response.body.getReader();
-      let result = '';
-      let audioUrl = null;
-      const tempMessages = [...newMessages, { role: 'assistant', content: '' }];
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const text = new TextDecoder().decode(value);
-        const lines = text.split('\n').filter((line) => line.trim());
-        for (const line of lines) {
-          if (line.startsWith('data: ') && line !== 'data: [DONE]') {
-            try {
-              const data = JSON.parse(line.replace('data: ', ''));
-              if (data.choices && data.choices[0].delta.content) {
-                result += data.choices[0].delta.content;
-                tempMessages[tempMessages.length - 1].content = result;
-                setMessages([...tempMessages]);
-              } else if (data.audio_url) {
-                audioUrl = data.audio_url;
-              }
-            } catch (e) {
-              console.error('Error parsing chunk:', e);
-            }
-          }
-        }
-      }
-
-      // Finalize message
-      setMessages([...newMessages, { role: 'assistant', content: result, ...(audioUrl && { audio: audioUrl }) }]);
-    } catch (error) {
+    recognitionRef.current = new window.webkitSpeechRecognition();
+    recognitionRef.current.continuous = false;
+    recognitionRef.current.interimResults = false;
+    recognitionRef.current.lang = 'en-US';
+    
+    recognitionRef.current.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      setInput(transcript);
+      setIsListening(false);
+    };
+    
+    recognitionRef.current.onerror = () => {
+      setIsListening(false);
       toast({
-        title: 'Error',
-        description: 'Failed to get response from chatbot',
-        variant: 'destructive',
+        title: "Error",
+        description: "Failed to recognize speech",
+        variant: "destructive"
       });
-      setMessages([
-        ...newMessages,
-        { role: 'assistant', content: 'Sorry, something went wrong. Please try again!' },
-      ]);
-    } finally {
-      setIsLoading(false);
-    }
+    };
+    
+    recognitionRef.current.start();
+    setIsListening(true);
   };
 
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter' && !isLoading) {
-      sendMessage();
+  const stopListening = () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
     }
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-50">
-      {/* Toggle Button */}
-      {!isOpen && (
-        <Button
-          className="rounded-full w-12 h-12 flex items-center justify-center bg-primary hover:bg-primary/90 shadow-lg"
-          onClick={() => setIsOpen(true)}
-        >
-          <MessageSquare className="h-6 w-6 text-white" />
-        </Button>
-      )}
+<div className="fixed bottom-6 right-6 z-50">
+  {!isOpen && (
+    <Button
+      className="rounded-full w-16 h-16 bg-blue-700 hover:bg-blue-800 shadow-lg flex items-center justify-center"
+      onClick={() => setIsOpen(true)}
+    >
+      <MessageSquare size={24} />
+    </Button>
+  )}
 
-      {/* Chat Window */}
-      {isOpen && (
-        <div className="bg-background border border-border rounded-lg shadow-xl w-80 sm:w-[600px] h-[600px] flex flex-col">
-          {/* Header */}
-          <div className="flex items-center justify-between p-4 border-b border-border bg-primary/10">
-            <h3 className="text-lg font-semibold">
-              {user?.role === 'admin' ? 'Admin Assistant (Sur AI)' : 'Student Helper (OpenAI)'}
-            </h3>
-            <div className="flex items-center gap-2">
-              {user?.role !== 'admin' && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setUseVoice(!useVoice)}
-                  title={useVoice ? 'Switch to text' : 'Switch to voice'}
-                >
-                  {useVoice ? <MessageSquare className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-                </Button>
-              )}
-              <Button variant="ghost" size="sm" onClick={() => setIsOpen(false)}>
-                <X className="h-5 w-5" />
+  {isOpen && (
+    <Card className="w-[650px] max-w-[calc(100vw-2rem)] h-[650px] max-h-[90vh] shadow-xl flex flex-col overflow-hidden">
+      {/* Header */}
+      <div className="border-b bg-blue-600 text-white p-4 shrink-0">
+        <div className="flex justify-between items-center">
+          <div className="flex items-center gap-2">
+            <div className="bg-white rounded-full p-1.5">
+              <MessageSquare size={20} className="text-blue-600" />
+            </div>
+            <h2 className="text-lg font-semibold">Medical Question Generator</h2>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsOpen(false)}
+            className="text-white hover:bg-blue-800"
+          >
+            <X size={20} />
+          </Button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Tabs for Chat/JSON */}
+        <div className="flex justify-between items-center px-4 pt-2 shrink-0 border-b">
+          <div className="flex gap-2">
+            <Button
+              variant={activeTab === "chat" ? "default" : "outline"}
+              onClick={() => setActiveTab("chat")}
+            >
+              Chat
+            </Button>
+            <Button
+              variant={activeTab === "json" ? "default" : "outline"}
+              onClick={() => setActiveTab("json")}
+              disabled={!jsonData}
+            >
+              JSON Output
+            </Button>
+          </div>
+          {jsonData && (
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={copyToClipboard}>
+                {copied ? (
+                  <CheckCircle size={16} className="mr-1 text-green-600" />
+                ) : (
+                  <Copy size={16} className="mr-1" />
+                )}
+                Copy
+              </Button>
+              <Button variant="outline" size="sm" onClick={downloadJson}>
+                <Download size={16} className="mr-1" />
+                Download
               </Button>
             </div>
-          </div>
+          )}
+        </div>
 
-          {/* Messages */}
-          <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
-            {messages.map((msg, index) => (
-              <div
-                key={index}
-                className={`mb-4 flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
-                <div
-                  className={`max-w-[85%] rounded-lg p-3 ${
-                    msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
-                  }`}
-                >
-                  {msg.role === 'user' && typeof msg.content === 'string' ? (
-                    <p>{msg.content}</p>
-                  ) : msg.role === 'user' && image ? (
-                    <img src={image} alt="Uploaded" className="max-w-[200px] rounded" />
-                  ) : (
-                    <>
-                      <Markdown
+        {/* Chat Tab */}
+        {activeTab === "chat" && (
+          <div className="flex-1 flex flex-col h-full">
+            {/* Messages */}
+            <div className="flex-1 p-4 overflow-y-auto">
+              <div className="space-y-4">
+                {messages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={`flex ${
+                      message.role === "user" ? "justify-end" : "justify-start"
+                    }`}
+                  >
+                    <div
+                      className={`max-w-[85%] rounded-lg p-3 ${
+                        message.role === "user"
+                          ? "bg-blue-100 text-blue-900"
+                          : "bg-gray-100 text-gray-900"
+                      }`}
+                    >
+                      <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
                         components={{
-                          a: ({ href, children }) => (
-                            <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-500 underline">
-                              {children}
-                            </a>
-                          ),
-                          ul: ({ children }) => <ul className="list-disc pl-5">{children}</ul>,
-                          ol: ({ children }) => <ol className="list-decimal pl-5">{children}</ol>,
-                          h2: ({ children }) => <h2 className="text-xl font-bold mt-4 mb-2">{children}</h2>,
-                          h3: ({ children }) => <h3 className="text-lg font-semibold mt-3 mb-1">{children}</h3>,
-                          p: ({ children }) => <p className="mb-2">{children}</p>,
-                          strong: ({ children }) => <strong className="font-bold">{children}</strong>,
+                          code({ node, inline, className, children, ...props }) {
+                            const match = /language-(\w+)/.exec(className || "");
+                            return !inline && match ? (
+                              <SyntaxHighlighter
+                                style={tomorrow}
+                                language={match[1]}
+                                PreTag="div"
+                                {...props}
+                              >
+                                {String(children).replace(/\n$/, "")}
+                              </SyntaxHighlighter>
+                            ) : (
+                              <code className={className} {...props}>
+                                {children}
+                              </code>
+                            );
+                          },
                         }}
                       >
-                        {msg.content}
-                      </Markdown>
-                      {msg.audio && (
-                        <audio controls className="mt-2 w-full">
-                          <source src={msg.audio} type="audio/mp3" />
-                          Your browser does not support the audio element.
-                        </audio>
+                        {message.content}
+                      </ReactMarkdown>
+                      {message.hasJson && (
+                        <div className="mt-2 flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={downloadJson}
+                          >
+                            <Download size={16} className="mr-1" />
+                            Download JSON
+                          </Button>
+                        </div>
                       )}
-                    </>
-                  )}
-                </div>
+                      {message.isProcessing && (
+                        <div className="mt-2 flex items-center">
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-700 mr-2"></div>
+                          <span className="text-sm text-blue-700">
+                            Processing...
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                <div ref={messagesEndRef} />
               </div>
-            ))}
-            {isLoading && (
-              <div className="flex justify-start mb-4">
-                <div className="bg-muted rounded-lg p-3">
-                  <span className="animate-pulse">Typing...</span>
+            </div>
+
+            {/* Categories */}
+            <div className="px-4 py-2 border-t border-gray-200 shrink-0">
+              <p className="text-xs text-gray-500 mb-2">
+                Select a medical category:
+              </p>
+              <div className="flex gap-2 overflow-x-auto pb-2">
+                {medicalCategories.map((cat) => (
+                  <Badge
+                    key={cat}
+                    variant="outline"
+                    className="cursor-pointer hover:bg-blue-50 whitespace-nowrap"
+                    onClick={() => handleCategorySelect(cat)}
+                  >
+                    {cat}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+
+            {/* Question count slider */}
+            {category && (
+              <div className="px-4 py-2 border-t border-gray-200 shrink-0">
+                <div className="flex justify-between items-center mb-2">
+                  <p className="text-xs text-gray-500">Number of questions:</p>
+                  <Badge variant="secondary">{questionCount}</Badge>
                 </div>
+                <Slider
+                  value={[questionCount]}
+                  min={1}
+                  max={50}
+                  step={1}
+                  onValueChange={(value) => setQuestionCount(value[0])}
+                />
               </div>
             )}
-          </ScrollArea>
 
-          {/* Input */}
-          <div className="p-4 border-t border-border">
-            <div className="flex items-center gap-2">
-              {user?.role === 'admin' && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => fileInputRef.current.click()}
-                  title="Upload image"
-                >
-                  <Image className="h-5 w-5" />
-                </Button>
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                ref={fileInputRef}
-                className="hidden"
-                onChange={handleImageUpload}
-              />
+            {/* Input */}
+            <div className="border-t p-2 flex gap-2 shrink-0">
               <Input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyPress={handleKeyPress}
-                placeholder={image ? 'Describe the image...' : 'Ask me anything...'}
+                onKeyDown={handleKeyDown}
+                placeholder={
+                  category
+                    ? `Generate ${questionCount} ${category} questions...`
+                    : "Type a command (e.g., Generate 25 Cardiology questions)..."
+                }
                 className="flex-1"
                 disabled={isLoading}
               />
               <Button
-                onClick={sendMessage}
+                variant={isListening ? "destructive" : "outline"}
+                size="icon"
+                onClick={toggleSpeechRecognition}
                 disabled={isLoading}
-                className="bg-primary hover:bg-primary/90"
               >
-                <Send className="h-5 w-5" />
+                <Mic size={18} />
+              </Button>
+              <Button
+                onClick={handleSendMessage}
+                disabled={isLoading || (!input.trim() && !category)}
+              >
+                <Send size={18} />
               </Button>
             </div>
-            {image && (
-              <div className="mt-2">
-                <img src={image} alt="Preview" className="max-w-[100px] rounded" />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setImage(null)}
-                  className="text-red-500"
-                >
-                  Remove Image
+          </div>
+        )}
+
+        {/* JSON Tab */}
+        {activeTab === "json" && (
+          <div className="flex-1 flex flex-col h-full">
+            <div className="flex-1 p-4 overflow-auto">
+              {jsonData && (
+                <div className="bg-gray-900 rounded-lg p-4 h-full overflow-auto">
+                  <SyntaxHighlighter
+                    language="json"
+                    style={tomorrow}
+                    className="h-full"
+                  >
+                    {JSON.stringify(jsonData, null, 2)}
+                  </SyntaxHighlighter>
+                </div>
+              )}
+            </div>
+            <div className="border-t p-2 flex justify-between shrink-0">
+              <div className="text-sm text-gray-500">
+                {jsonData &&
+                  Array.isArray(jsonData) &&
+                  `${jsonData.length} questions generated`}
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={copyToClipboard}>
+                  {copied ? (
+                    <CheckCircle size={16} className="mr-1 text-green-600" />
+                  ) : (
+                    <Copy size={16} className="mr-1" />
+                  )}
+                  Copy JSON
+                </Button>
+                <Button size="sm" onClick={downloadJson}>
+                  <Download size={16} className="mr-1" />
+                  Download
                 </Button>
               </div>
-            )}
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </Card>
+  )}
+</div>
   );
 };
 
-export default Chatbot;
+export default MedicalQuestionGenerator;

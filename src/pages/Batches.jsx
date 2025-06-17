@@ -2,7 +2,19 @@ import React, { useEffect, useState } from 'react';
 import MainLayout from '@/components/layout/MainLayout';
 import batchService from '@/lib/batchService';
 import departmentService from '@/lib/departmentService';
-import { Plus, Pencil, Trash, Loader2, Search, ArrowUpDown, Calendar } from 'lucide-react';
+import { 
+  Plus, 
+  Pencil, 
+  Trash, 
+  Loader2, 
+  Search, 
+  ChevronDown, 
+  ChevronRight, 
+  Calendar,
+  GraduationCap,
+  Users,
+  Building2
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -19,23 +31,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-  PaginationEllipsis,
-} from '@/components/ui/pagination';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -50,6 +45,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { Badge } from '@/components/ui/badge';
 import { DayPicker } from 'react-day-picker';
 import { format, parse } from 'date-fns';
 import { useToast } from '@/components/ui/use-toast';
@@ -57,41 +53,22 @@ import 'react-day-picker/dist/style.css';
 
 const Batches = () => {
   const [batches, setBatches] = useState([]);
-  const [filteredBatches, setFilteredBatches] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(null); // Date object for date picker
+  const [selectedDate, setSelectedDate] = useState(null);
   const [departmentId, setDepartmentId] = useState('');
   const [editingBatch, setEditingBatch] = useState(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingBatch, setDeletingBatch] = useState(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [sortConfig, setSortConfig] = useState({ key: 'year', direction: 'ascending' });
+  const [expandedDepartments, setExpandedDepartments] = useState(new Set());
   const { toast } = useToast();
-
-  const itemsPerPage = 5;
 
   useEffect(() => {
     fetchData();
   }, []);
-
-  useEffect(() => {
-    const filtered = batches.filter(batch => {
-      const batchYear = batch.year.toLowerCase();
-      const departmentName = typeof batch.department === 'string'
-        ? getDepartmentName(batch.department).toLowerCase()
-        : batch.department?.name.toLowerCase();
-      
-      return batchYear.includes(searchQuery.toLowerCase()) || 
-             departmentName.includes(searchQuery.toLowerCase());
-    });
-    
-    setFilteredBatches(filtered);
-    setCurrentPage(1);
-  }, [searchQuery, batches]);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -101,8 +78,9 @@ const Batches = () => {
         departmentService.getAll(),
       ]);
       setBatches(batchData);
-      setFilteredBatches(batchData);
       setDepartments(departmentData);
+      // Expand all departments by default
+      setExpandedDepartments(new Set(departmentData.map(dept => dept._id)));
     } catch (error) {
       console.error('Failed to fetch data:', error);
       toast({
@@ -118,7 +96,6 @@ const Batches = () => {
   const handleOpenDialog = (batch) => {
     if (batch) {
       setEditingBatch(batch);
-      // Parse "MMM YYYY" (e.g., "Oct 2024") to Date object
       setSelectedDate(parse(batch.year, 'MMM yyyy', new Date()));
       setDepartmentId(typeof batch.department === 'string' ? batch.department : batch.department._id);
     } else {
@@ -160,7 +137,7 @@ const Batches = () => {
     setIsSubmitting(true);
 
     try {
-      const formattedYear = format(selectedDate, 'MMM yyyy'); // e.g., "Oct 2024"
+      const formattedYear = format(selectedDate, 'MMM yyyy');
       if (editingBatch) {
         await batchService.update(editingBatch._id, { 
           year: formattedYear, 
@@ -224,76 +201,38 @@ const Batches = () => {
     }
   };
 
-  const getDepartmentName = (departmentId) => {
-    const department = departments.find(d => d._id === departmentId);
-    return department ? department?.name : 'Unknown Department';
+  const toggleDepartmentExpansion = (departmentId) => {
+    const newExpanded = new Set(expandedDepartments);
+    if (newExpanded.has(departmentId)) {
+      newExpanded.delete(departmentId);
+    } else {
+      newExpanded.add(departmentId);
+    }
+    setExpandedDepartments(newExpanded);
   };
 
-  const requestSort = (key) => {
-    let direction = 'ascending';
-    if (sortConfig.key === key && sortConfig.direction === 'ascending') {
-      direction = 'descending';
-    }
-    setSortConfig({ key, direction });
+  const getBatchesByDepartment = (departmentId) => {
+    return batches.filter(batch => {
+      const batchDeptId = typeof batch.department === 'string' 
+        ? batch.department 
+        : batch.department?._id;
+      return batchDeptId === departmentId;
+    });
   };
 
-  const sortedBatches = React.useMemo(() => {
-    const sortableBatches = [...filteredBatches];
-    if (sortConfig.key) {
-      sortableBatches.sort((a, b) => {
-        if (sortConfig.key === 'department') {
-          const deptA = typeof a.department === 'string' 
-            ? getDepartmentName(a.department)
-            : a.department?.name;
-          
-          const deptB = typeof b.department === 'string' 
-            ? getDepartmentName(b.department)
-            : b.department?.name;
-          
-          if (deptA < deptB) {
-            return sortConfig.direction === 'ascending' ? -1 : 1;
-          }
-          if (deptA > deptB) {
-            return sortConfig.direction === 'ascending' ? 1 : -1;
-          }
-          return 0;
-        }
-        
-        if (a[sortConfig.key] < b[sortConfig.key]) {
-          return sortConfig.direction === 'ascending' ? -1 : 1;
-        }
-        if (a[sortConfig.key] > b[sortConfig.key]) {
-          return sortConfig.direction === 'ascending' ? 1 : -1;
-        }
-        return 0;
-      });
-    }
-    return sortableBatches;
-  }, [filteredBatches, sortConfig, departments]);
-
-  const totalPages = Math.ceil(sortedBatches.length / itemsPerPage);
-  const paginatedBatches = sortedBatches.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
-
-  const getPageNumbers = () => {
-    if (totalPages <= 5) {
-      return Array.from({ length: totalPages }, (_, i) => i + 1);
-    }
+  const getFilteredDepartments = () => {
+    if (!searchQuery) return departments;
     
-    if (currentPage <= 3) {
-      return [1, 2, 3, 4, 'ellipsis', totalPages];
-    }
-    
-    if (currentPage >= totalPages - 2) {
-      return [1, 'ellipsis', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
-    }
-    
-    return [1, 'ellipsis', currentPage - 1, currentPage, currentPage + 1, 'ellipsis', totalPages];
+    return departments.filter(department => {
+      const departmentMatches = department.name.toLowerCase().includes(searchQuery.toLowerCase());
+      const departmentBatches = getBatchesByDepartment(department._id);
+      const batchMatches = departmentBatches.some(batch => 
+        batch.year.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      return departmentMatches || batchMatches;
+    });
   };
 
-  // Date picker footer (optional, for display)
   const datePickerFooter = selectedDate
     ? `Selected: ${format(selectedDate, 'MMM yyyy')}`
     : 'Please select a month and year.';
@@ -301,9 +240,15 @@ const Batches = () => {
   return (
     <MainLayout requiredRole="admin">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-heading font-bold">Batches</h1>
-        <Button onClick={() => handleOpenDialog()}>
-          <Plus className="h-4 w-4 mr-2" />
+        <div>
+          <h1 className="text-3xl font-heading font-bold flex items-center gap-2">
+            <Building2 className="h-8 w-8 text-primary" />
+            Department Batches
+          </h1>
+          <p className="text-muted-foreground mt-1">Organize and manage batches by department</p>
+        </div>
+        <Button onClick={() => handleOpenDialog()} className="gap-2">
+          <Plus className="h-4 w-4" />
           Add Batch
         </Button>
       </div>
@@ -312,14 +257,17 @@ const Batches = () => {
         <CardHeader>
           <div className="flex justify-between items-center">
             <div>
-              <CardTitle>All Batches</CardTitle>
-              <CardDescription>Manage student batches across departments</CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                <GraduationCap className="h-5 w-5" />
+                All Departments & Batches
+              </CardTitle>
+              <CardDescription>View batches organized by their respective departments</CardDescription>
             </div>
             <div className="relative">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search batches or departments..."
-                className="pl-8 w-[250px]"
+                placeholder="Search departments or batches..."
+                className="pl-8 w-[280px]"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -328,146 +276,186 @@ const Batches = () => {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <div className="flex justify-center py-12">
+              <div className="text-center">
+                <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-4" />
+                <p className="text-muted-foreground">Loading departments and batches...</p>
+              </div>
             </div>
-          ) : paginatedBatches.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              {searchQuery ? 'No batches match your search.' : 'No batches found. Create your first batch.'}
+          ) : getFilteredDepartments().length === 0 ? (
+            <div className="text-center py-12">
+              <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No departments found</h3>
+              <p className="text-muted-foreground">
+                {searchQuery ? 'No departments match your search.' : 'No departments available.'}
+              </p>
             </div>
           ) : (
-            <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead 
-                      className="cursor-pointer"
-                      onClick={() => requestSort('year')}
-                    >
-                      <div className="flex items-center">
-                        Year
-                        {sortConfig.key === 'year' && (
-                          <ArrowUpDown className={`ml-2 h-4 w-4 ${sortConfig.direction === 'ascending' ? 'rotate-0' : 'rotate-180'}`} />
-                        )}
-                      </div>
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer"
-                      onClick={() => requestSort('department')}
-                    >
-                      <div className="flex items-center">
-                        Department
-                        {sortConfig.key === 'department' && (
-                          <ArrowUpDown className={`ml-2 h-4 w-4 ${sortConfig.direction === 'ascending' ? 'rotate-0' : 'rotate-180'}`} />
-                        )}
-                      </div>
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer"
-                      onClick={() => requestSort('createdAt')}
-                    >
-                      <div className="flex items-center">
-                        Created At
-                        {sortConfig.key === 'createdAt' && (
-                          <ArrowUpDown className={`ml-2 h-4 w-4 ${sortConfig.direction === 'ascending' ? 'rotate-0' : 'rotate-180'}`} />
-                        )}
-                      </div>
-                    </TableHead>
-                    <TableHead className="w-[100px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paginatedBatches.map((batch) => (
-                    <TableRow key={batch._id}>
-                      <TableCell className="font-medium">{batch.year}</TableCell>
-                      <TableCell>
-                        {typeof batch.department === 'string' 
-                          ? getDepartmentName(batch.department)
-                          : batch.department?.name}
-                      </TableCell>
-                      <TableCell>
-                        {new Date(batch.createdAt || Date.now()).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex space-x-2">
+            <div className="space-y-4">
+              {getFilteredDepartments().map((department) => {
+                const departmentBatches = getBatchesByDepartment(department._id);
+                const isExpanded = expandedDepartments.has(department._id);
+                
+                return (
+                  <Card key={department._id} className="border-l-4 border-l-primary/20">
+                    <CardContent className="p-0">
+                      {/* Department Header */}
+                      <div 
+                        className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50 transition-colors"
+                        onClick={() => toggleDepartmentExpansion(department._id)}
+                      >
+                        <div className="flex items-center gap-3">
+                          {isExpanded ? (
+                            <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                          ) : (
+                            <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                          )}
+                          <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                              <Building2 className="h-5 w-5 text-primary" />
+                            </div>
+                            <div>
+                              <h3 className="font-semibold text-lg">{department.name}</h3>
+                              {department.description && (
+                                <p className="text-sm text-muted-foreground">{department.description}</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <Badge variant="secondary" className="gap-1">
+                            <Users className="h-3 w-3" />
+                            {departmentBatches.length} {departmentBatches.length === 1 ? 'batch' : 'batches'}
+                          </Badge>
                           <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleOpenDialog(batch)}
+                            size="sm"
+                            variant="outline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDepartmentId(department._id);
+                              handleOpenDialog();
+                            }}
+                            className="gap-1"
                           >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleOpenDeleteDialog(batch)}
-                          >
-                            <Trash className="h-4 w-4" />
+                            <Plus className="h-3 w-3" />
+                            Add Batch
                           </Button>
                         </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              
-              {totalPages > 1 && (
-                <div className="mt-4">
-                  <Pagination>
-                    <PaginationContent>
-                      <PaginationItem>
-                        <PaginationPrevious 
-                          onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                          className={currentPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                        />
-                      </PaginationItem>
-                      
-                      {getPageNumbers().map((page, index) => (
-                        <PaginationItem key={index}>
-                          {page === 'ellipsis' ? (
-                            <PaginationEllipsis />
-                         
+                      </div>
+
+                      {/* Batches List */}
+                      {isExpanded && (
+                        <div className="border-t bg-muted/20">
+                          {departmentBatches.length === 0 ? (
+                            <div className="p-8 text-center">
+                              <GraduationCap className="h-8 w-8 text-muted-foreground mx-auto mb-3" />
+                              <p className="text-muted-foreground mb-4">No batches in this department yet</p>
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setDepartmentId(department._id);
+                                  handleOpenDialog();
+                                }}
+                                className="gap-2"
+                              >
+                                <Plus className="h-3 w-3" />
+                                Add First Batch
+                              </Button>
+                            </div>
                           ) : (
-                            <PaginationLink
-                              isActive={currentPage === page}
-                              onClick={() => setCurrentPage(page)}
-                              className="cursor-pointer"
-                            >
-                              {page}
-                            </PaginationLink>
+                            <div className="p-4">
+                              <div className="grid gap-3">
+                                {departmentBatches.map((batch) => (
+                                  <div
+                                    key={batch._id}
+                                    className="flex items-center justify-between p-3 bg-background rounded-lg border hover:shadow-sm transition-all"
+                                  >
+                                    <div className="flex items-center gap-3">
+                                      <div className="h-8 w-8 rounded-md bg-primary/10 flex items-center justify-center">
+                                        <Calendar className="h-4 w-4 text-primary" />
+                                      </div>
+                                      <div>
+                                        <div className="font-medium">{batch.year}</div>
+                                        <div className="text-xs text-muted-foreground">
+                                          Created: {new Date(batch.createdAt || Date.now()).toLocaleDateString()}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => handleOpenDialog(batch)}
+                                        className="gap-1"
+                                      >
+                                        <Pencil className="h-3 w-3" />
+                                        Edit
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => handleOpenDeleteDialog(batch)}
+                                        className="gap-1 text-destructive hover:text-destructive"
+                                      >
+                                        <Trash className="h-3 w-3" />
+                                        Delete
+                                      </Button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
                           )}
-                        </PaginationItem>
-                      ))}
-                      
-                      <PaginationItem>
-                        <PaginationNext 
-                          onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                          className={currentPage === totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                        />
-                      </PaginationItem>
-                    </PaginationContent>
-                  </Pagination>
-                </div>
-              )}
-            </>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
           )}
         </CardContent>
       </Card>
 
+      {/* Add/Edit Batch Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {editingBatch ? 'Edit Batch' : 'Create Batch'}
+            <DialogTitle className="flex items-center gap-2">
+              <GraduationCap className="h-5 w-5" />
+              {editingBatch ? 'Edit Batch' : 'Create New Batch'}
             </DialogTitle>
             <DialogDescription>
               {editingBatch
-                ? 'Update batch details below'
-                : 'Add a new batch to your school'}
+                ? 'Update the batch details below'
+                : 'Add a new batch to your selected department'}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit}>
-            <div className="space-y-4 py-4">
+            <div className="space-y-6 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="department">Department</Label>
+                <Select
+                  value={departmentId}
+                  onValueChange={setDepartmentId}
+                  required
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select Department" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {departments.map((department) => (
+                      <SelectItem key={department._id} value={department._id}>
+                        <div className="flex items-center gap-2">
+                          <Building2 className="h-4 w-4" />
+                          {department.name}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
               <div className="space-y-2">
                 <Label htmlFor="batch-year">Batch Year</Label>
                 <Popover>
@@ -492,32 +480,15 @@ const Batches = () => {
                         selected: 'bg-primary text-primary-foreground',
                         today: 'bg-accent text-accent-foreground',
                       }}
-                      captionLayout="dropdown-buttons" // Show month/year dropdowns
+                      captionLayout="dropdown-buttons"
                       fromYear={2000}
                       toYear={2030}
                     />
-                    <div className="p-3 text-sm text-muted-foreground">{datePickerFooter}</div>
+                    <div className="p-3 text-sm text-muted-foreground border-t">
+                      {datePickerFooter}
+                    </div>
                   </PopoverContent>
                 </Popover>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="department">Department</Label>
-                <Select
-                  value={departmentId}
-                  onValueChange={setDepartmentId}
-                  required
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select Department" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {departments.map((department) => (
-                      <SelectItem key={department._id} value={department._id}>
-                        {department?.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </div>
             </div>
             <DialogFooter>
@@ -536,7 +507,7 @@ const Batches = () => {
                     {editingBatch ? 'Updating...' : 'Creating...'}
                   </>
                 ) : (
-                  <>{editingBatch ? 'Update' : 'Create'}</>
+                  <>{editingBatch ? 'Update Batch' : 'Create Batch'}</>
                 )}
               </Button>
             </DialogFooter>
@@ -544,12 +515,17 @@ const Batches = () => {
         </DialogContent>
       </Dialog>
 
+      {/* Delete Confirmation Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Batch</DialogTitle>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash className="h-5 w-5" />
+              Delete Batch
+            </DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete Batch {deletingBatch?.year}? This action cannot be undone.
+              Are you sure you want to delete the batch <strong>{deletingBatch?.year}</strong>? 
+              This action cannot be undone and will permanently remove all associated data.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -573,7 +549,10 @@ const Batches = () => {
                   Deleting...
                 </>
               ) : (
-                'Delete'
+                <>
+                  <Trash className="mr-2 h-4 w-4" />
+                  Delete Batch
+                </>
               )}
             </Button>
           </DialogFooter>

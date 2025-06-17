@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { Badge } from '@/components/ui/badge';
+import staffService from '@/lib/staffService';
 
 const StaffPage = () => {
   const [staffList, setStaffList] = useState([]);
@@ -43,42 +44,26 @@ const StaffPage = () => {
   });
   const { toast } = useToast();
 
+  // Fetch staff list from the backend
   useEffect(() => {
-    const mockStaffData = [
-      {
-        _id: '1',
-        name: 'Jane Smith',
-        email: 'jane.smith@example.com',
-        role: 'staff',
-        phone: '987-654-3210',
-        qualification: 'M.Tech',
-        staffIdCard: 'STAFF001',
-        dateOfJoin: '2025-01-05',
-      },
-      {
-        _id: '2',
-        name: 'Michael Johnson',
-        email: 'michael.johnson@example.com',
-        role: 'staff',
-        phone: '555-123-4567',
-        qualification: 'PhD',
-        staffIdCard: 'STAFF002',
-        dateOfJoin: '2024-11-15',
-      },
-      {
-        _id: '3',
-        name: 'Emily Davis',
-        email: 'emily.davis@example.com',
-        role: 'staff',
-        phone: '333-444-5555',
-        qualification: 'B.Ed',
-        staffIdCard: 'STAFF003',
-        dateOfJoin: '2025-02-10',
-      },
-    ];
-    
-    setStaffList(mockStaffData);
-    setIsLoading(false);
+    const fetchStaff = async () => {
+      try {
+        setIsLoading(true);
+        const staffData = await staffService.getAllStaff();
+        setStaffList(staffData || []); // Ensure staffData is an array
+      } catch (error) {
+        console.error('Failed to fetch staff:', error);
+        toast({
+          title: 'Error',
+          description: `Failed to fetch staff: ${error.response?.data?.message || error.message}`,
+          variant: 'destructive',
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchStaff();
   }, []);
 
   const handleOpenDialog = () => {
@@ -100,26 +85,20 @@ const StaffPage = () => {
     setIsSubmitting(true);
 
     try {
-      await authService.createStaff(formData);
+      const newStaff = await authService.createStaff(formData);
       toast({
         title: 'Success',
         description: 'Staff member created successfully!',
       });
       setIsDialogOpen(false);
-      
-      const newStaff = {
-        _id: String(Date.now()),
-        name: formData.name,
-        email: formData.email,
-        role: 'staff',
-      };
-      
+
+      // Add the new staff to the list
       setStaffList(prev => [...prev, newStaff]);
     } catch (error) {
       console.error('Failed to create staff:', error);
       toast({
         title: 'Error',
-        description: 'Failed to create staff member',
+        description: `Failed to create staff: ${error.response?.data?.message || error.message}`,
         variant: 'destructive',
       });
     } finally {
@@ -182,7 +161,7 @@ const StaffPage = () => {
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="bg-secondary/10 text-secondary border-secondary">
-                        Active
+                        {staff.status || 'Active'} {/* Use status from backend if available */}
                       </Badge>
                     </TableCell>
                   </TableRow>

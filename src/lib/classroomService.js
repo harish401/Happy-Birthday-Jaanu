@@ -17,8 +17,26 @@ const classroomService = {
     const response = await api.get(`/classrooms/${id}`);
     return response.data;
   },
-  getVimeoVideos: async () => {
-    const response = await api.get('/classrooms/vimeo/videos');
+  // lib/classroomService.js
+// lib/classroomService.js
+getVideosForStudent: async (studentId) => {
+  const response = await api.get(`/classrooms/videos/for-student/${studentId}`);
+  return response.data;
+},
+getClassroomsForStudent: async (studentId) => {
+  const response = await api.get(`/classrooms/for-student/${studentId}`);
+  return response.data;
+},
+  // getVimeoVideos: async () => {
+  //   const response = await api.get('/classrooms/vimeo/videos');
+  //   return response.data;
+  // },
+  getVimeoVideos: async (page = 1, perPage = 50) => {
+    const response = await api.get(`/classrooms/vimeo/videos?page=${page}&perPage=${perPage}`);
+    return response.data;
+  },
+  getAllVimeoVideos: async () => {
+    const response = await api.get('/classrooms/vimeo/videos/all');
     return response.data;
   },
   addVideoToClassroom: async (classroomId, videoData) => {
@@ -35,6 +53,23 @@ const classroomService = {
   },
   getBatches: async () => {
     const response = await api.get('/batches');
+    return response.data;
+  },
+  getStudents: async () => {
+    const response = await api.get('/students');
+    return response.data;
+  },
+  updateVideoSchedule: async (classroomId, videoId, data) => {
+    const response = await api.patch(
+      `/classrooms/${classroomId}/videos/${videoId}`,
+      data
+    );
+    return response.data;
+  },
+  getVideosForStudent: async (studentId, batchId) => {
+    const response = await api.get(`/classrooms/videos/for-student/${studentId}`, {
+      params: { batchId },
+    });
     return response.data;
   },
 };

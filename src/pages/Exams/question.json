@@ -1,0 +1,102 @@
+[
+    {
+      "text": "What is the capital city of Brazil?",
+      "options": ["São Paulo", "Rio de Janeiro", "Brasília", "Salvador"],
+      "correctAnswer": "Brasília"
+    },
+    {
+      "text": "What is the value of π (pi) to two decimal places?",
+      "options": ["3.12", "3.14", "3.16", "3.18"],
+      "correctAnswer": "3.14"
+    },
+    {
+      "text": "Which planet is known as the Red Planet?",
+      "options": ["Venus", "Mars", "Jupiter", "Mercury"],
+      "correctAnswer": "Mars"
+    },
+    {
+      "text": "In which year did World War II end?",
+      "options": ["1943", "1944", "1945", "1946"],
+      "correctAnswer": "1945"
+    },
+    {
+      "text": "Who wrote the novel 'Pride and Prejudice'?",
+      "options": ["Charlotte Brontë", "Jane Austen", "Emily Dickinson", "Virginia Woolf"],
+      "correctAnswer": "Jane Austen"
+    },
+    {
+      "text": "What is the chemical symbol for gold?",
+      "options": ["Ag", "Au", "Fe", "Cu"],
+      "correctAnswer": "Au"
+    },
+    {
+      "text": "Which country is the largest by land area?",
+      "options": ["Canada", "China", "Russia", "United States"],
+      "correctAnswer": "Russia"
+    },
+    {
+      "text": "What is the square root of 64?",
+      "options": ["6", "7", "8", "9"],
+      "correctAnswer": "8"
+    },
+    {
+      "text": "Who was the first President of the United States?",
+      "options": ["Thomas Jefferson", "John Adams", "George Washington", "Benjamin Franklin"],
+      "correctAnswer": "George Washington"
+    },
+    {
+      "text": "Which element is the most abundant in Earth's atmosphere?",
+      "options": ["Oxygen", "Nitrogen", "Carbon Dioxide", "Argon"],
+      "correctAnswer": "Nitrogen"
+    },
+    {
+        "text": "What is the capital city of Brazil?",
+        "options": ["São Paulo", "Rio de Janeiro", "Brasília", "Salvador"],
+        "correctAnswer": "Brasília"
+      },
+      {
+        "text": "What is the value of π (pi) to two decimal places?",
+        "options": ["3.12", "3.14", "3.16", "3.18"],
+        "correctAnswer": "3.14"
+      },
+      {
+        "text": "Which planet is known as the Red Planet?",
+        "options": ["Venus", "Mars", "Jupiter", "Mercury"],
+        "correctAnswer": "Mars"
+      },
+      {
+        "text": "In which year did World War II end?",
+        "options": ["1943", "1944", "1945", "1946"],
+        "correctAnswer": "1945"
+      },
+      {
+        "text": "Who wrote the novel 'Pride and Prejudice'?",
+        "options": ["Charlotte Brontë", "Jane Austen", "Emily Dickinson", "Virginia Woolf"],
+        "correctAnswer": "Jane Austen"
+      },
+      {
+        "text": "What is the chemical symbol for gold?",
+        "options": ["Ag", "Au", "Fe", "Cu"],
+        "correctAnswer": "Au"
+      },
+      {
+        "text": "Which country is the largest by land area?",
+        "options": ["Canada", "China", "Russia", "United States"],
+        "correctAnswer": "Russia"
+      },
+      {
+        "text": "What is the square root of 64?",
+        "options": ["6", "7", "8", "9"],
+        "correctAnswer": "8"
+      },
+      {
+        "text": "Who was the first President of the United States?",
+        "options": ["Thomas Jefferson", "John Adams", "George Washington", "Benjamin Franklin"],
+        "correctAnswer": "George Washington"
+      },
+      {
+        "text": "Which element is the most abundant in Earth's atmosphere?",
+        "options": ["Oxygen", "Nitrogen", "Carbon Dioxide", "Argon"],
+        "correctAnswer": "Nitrogen"
+      }
+  ]

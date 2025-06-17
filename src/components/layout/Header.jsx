@@ -371,6 +371,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import ChangePasswordDialog from '@/components/ChangePasswordDialog';
+import GoogleTranslate from '@/GoogleTranslate';
 
 const Header = ({ toggleMobileSidebar }) => {
   const { user, logout } = useAuth();
@@ -399,7 +400,7 @@ const Header = ({ toggleMobileSidebar }) => {
     }
 
     if (user?.role === 'admin' || user?.role === 'student') {
-      enquirySocket = io(`https://unique-mentors-backend-14d7.vercel.app/enquiries`, {
+      enquirySocket = io(`http://localhost:3000/enquiries`, {
         reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
@@ -473,7 +474,7 @@ const Header = ({ toggleMobileSidebar }) => {
     }
 
     if (user?.role === 'student' && user?._id) {
-      classroomSocket = io(`https://unique-mentors-backend-14d7.vercel.app`, {
+      classroomSocket = io(`http://localhost:3000`, {
         reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
@@ -595,6 +596,7 @@ const Header = ({ toggleMobileSidebar }) => {
             className="pl-8 h-9 w-full text-sm"
           />
         </div>
+        <GoogleTranslate/>
       </div>
 
       <div className="flex items-center gap-3">

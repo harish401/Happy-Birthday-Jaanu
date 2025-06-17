@@ -123,10 +123,10 @@ const StudentDashboard = () => {
   }
 
   return (
-    <MainLayout requiredRole="student">
+    <MainLayout className="font-poppins" requiredRole="student">
       <div className="mb-8">
-        <h1 className="text-3xl font-heading font-bold mb-1">Student Dashboard</h1>
-        <p className="text-muted-foreground">
+        <h1 className="text-3xl font-heading font-bold mb-1 font-poppins">Student Dashboard</h1>
+        <p className="text-muted-foreground font-poppins">
           Welcome back, {user?.name}! Here's your learning overview.
         </p>
       </div>

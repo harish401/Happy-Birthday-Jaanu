@@ -1,6 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import MainLayout from '@/components/layout/MainLayout';
-import { Loader2, Plus, Trash2, Play, ChevronDown, ChevronRight,Calendar } from 'lucide-react';
+import { 
+  Loader2, 
+  Plus, 
+  Trash2, 
+  Play, 
+  ChevronDown, 
+  ChevronRight,
+  Calendar,
+  Search,
+  Filter,
+  X,
+  Grid,
+  List,
+  SortAsc,
+  SortDesc,
+  Video,
+  Clock,
+} from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import {
@@ -9,7 +26,6 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  CardFooter,
 } from '@/components/ui/card';
 import {
   Dialog,
@@ -43,6 +59,384 @@ import classroomService from '@/lib/classroomService';
 import { cn } from '@/lib/utils';
 import ScheduleClassDialog from './ScheduleClass';
 
+// Enhanced Video Selector Component
+const EnhancedVideoSelector = ({ 
+  open, 
+  onOpenChange, 
+  onVideoSelect,
+  selectedVideoId,
+  vimeoVideos,
+  onLoadMore,
+  hasMore,
+  isLoadingMore,
+  classroomId,
+  onSubmit,
+}) => {
+  const { toast } = useToast();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortBy, setSortBy] = useState('newest');
+  const [viewMode, setViewMode] = useState('grid');
+  const [showFilters, setShowFilters] = useState(false);
+  const [selectedVideo, setSelectedVideo] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Filter and sort videos
+  const processedVideos = useMemo(() => {
+    let filtered = vimeoVideos;
+
+    if (searchTerm.trim()) {
+      const search = searchTerm.toLowerCase();
+      filtered = filtered.filter(video => 
+        video.title?.toLowerCase().includes(search) ||
+        video.description?.toLowerCase().includes(search) ||
+        video.videoId?.toLowerCase().includes(search)
+      );
+    }
+
+    filtered = [...filtered].sort((a, b) => {
+      switch (sortBy) {
+        case 'newest':
+          return new Date(b.createdTime) - new Date(a.createdTime);
+        case 'oldest':
+          return new Date(a.createdTime) - new Date(b.createdTime);
+        case 'title':
+          return (a.title || '').localeCompare(b.title || '');
+        case 'duration':
+          return (b.duration || 0) - (a.duration || 0);
+        default:
+          return 0;
+      }
+    });
+
+    return filtered;
+  }, [vimeoVideos, searchTerm, sortBy]);
+
+  const formatDuration = (seconds) => {
+    if (!seconds) return 'Unknown';
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    }
+    return `${minutes}m`;
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return 'Unknown';
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
+
+  const handleVideoClick = (video) => {
+    setSelectedVideo(video);
+  };
+
+  const handleSubmit = async () => {
+    if (!selectedVideo) return;
+    setIsSubmitting(true);
+    try {
+      await onSubmit(classroomId, {
+        videoId: selectedVideo.videoId,
+        title: selectedVideo.title,
+      });
+      onOpenChange(false);
+      toast({
+        title: 'Success',
+        description: 'Video added to classroom!',
+      });
+    } catch (error) {
+      console.error('Failed to add video:', error);
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to add video',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleScroll = useCallback((e) => {
+    const { scrollTop, scrollHeight, clientHeight } = e.target;
+    if (scrollHeight - scrollTop <= clientHeight * 1.5 && hasMore && !isLoadingMore) {
+      onLoadMore();
+    }
+  }, [hasMore, isLoadingMore, onLoadMore]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-6xl max-h-[90vh] flex flex-col">
+        <DialogHeader className="flex-shrink-0">
+          <DialogTitle className="flex items-center gap-2">
+            <Video className="h-5 w-5" />
+            Select Video
+          </DialogTitle>
+          <DialogDescription>
+            Choose from {vimeoVideos.length} available videos
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex-shrink-0 space-y-4 py-4 border-b">
+          <div className="flex gap-4 items-center">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+              <Input
+                placeholder="Search videos by title, description, or ID..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+              {searchTerm && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="absolute right-2 top-2 h-6 w-6 p-0"
+                  onClick={() => setSearchTerm('')}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowFilters(!showFilters)}
+              className={cn(showFilters && "bg-primary-50 border-primary-200")}
+            >
+              <Filter className="h-4 w-4 mr-2" />
+              Filters
+            </Button>
+          </div>
+
+          {showFilters && (
+            <div className="flex gap-4 p-4 bg-gray-50 rounded-lg">
+              <div className="flex items-center gap-2">
+                <Label className="text-sm font-medium">Sort by:</Label>
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger className="w-40">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="newest">
+                      <div className="flex items-center gap-2">
+                        <SortDesc className="h-4 w-4" />
+                        Newest First
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="oldest">
+                      <div className="flex items-center gap-2">
+                        <SortAsc className="h-4 w-4" />
+                        Oldest First
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="title">
+                      <div className="flex items-center gap-2">
+                        <SortAsc className="h-4 w-4" />
+                        Title A-Z
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="duration">
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4" />
+                        Duration
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Label className="text-sm font-medium">View:</Label>
+                <div className="flex border rounded-md">
+                  <Button
+                    variant={viewMode === 'grid' ? 'default' : 'ghost'}
+                    size="sm"
+                    onClick={() => setViewMode('grid')}
+                    className="rounded-r-none"
+                  >
+                    <Grid className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={viewMode === 'list' ? 'default' : 'ghost'}
+                    size="sm"
+                    onClick={() => setViewMode('list')}
+                    className="rounded-l-none"
+                  >
+                    <List className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between text-sm text-gray-600">
+            <span>
+              {processedVideos.length} video{processedVideos.length !== 1 ? 's' : ''} found
+              {searchTerm && ` for "${searchTerm}"`}
+            </span>
+            {selectedVideo && (
+              <Badge variant="secondary" className="bg-primary-100 text-primary-800">
+                Selected: {selectedVideo.title}
+              </Badge>
+            )}
+          </div>
+        </div>
+
+        <div 
+          className="flex-1 overflow-y-auto"
+          onScroll={handleScroll}
+        >
+          {processedVideos.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-gray-500">
+              <Video className="h-12 w-12 mb-4 opacity-50" />
+              <p className="text-lg font-medium">No videos found</p>
+              <p className="text-sm">Try adjusting your search terms</p>
+            </div>
+          ) : (
+            <div className={cn(
+              "p-4",
+              viewMode === 'grid' 
+                ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" 
+                : "space-y-2"
+            )}>
+              {processedVideos.map((video) => (
+                <div
+                  key={video.videoId}
+                  className={cn(
+                    "border rounded-lg p-4 cursor-pointer transition-all hover:shadow-md",
+                    selectedVideo?.videoId === video.videoId 
+                      ? "border-primary-500 bg-primary-50 shadow-md" 
+                      : "border-gray-200 hover:border-gray-300",
+                    viewMode === 'list' && "flex items-center gap-4"
+                  )}
+                  onClick={() => handleVideoClick(video)}
+                >
+                  {viewMode === 'grid' ? (
+                    <div className="space-y-3">
+                      <div className="aspect-video rounded-md overflow-hidden">
+                        <img
+                          src={video.thumbnail}
+                          alt={video.title}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            e.target.src = 'https://via.placeholder.com/640x360?text=No+Thumbnail';
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <h3 className="font-medium text-sm leading-tight line-clamp-2">
+                          {video.title}
+                        </h3>
+                        <div className="flex flex-col gap-1 mt-2 text-xs text-gray-500">
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            Duration: {formatDuration(video.duration)}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Calendar className="h-3 w-3" />
+                            Created: {formatDate(video.createdTime)}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Calendar className="h-3 w-3" />
+                            Modified: {formatDate(video.modifiedTime)}
+                          </span>
+                        </div>
+                        <div className="mt-2">
+                          <Badge variant="outline" className="text-xs">
+                            ID: {video.videoId}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="w-24 h-16 rounded overflow-hidden flex-shrink-0">
+                        <img
+                          src={video.thumbnail}
+                          alt={video.title}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            e.target.src = 'https://via.placeholder.com/24x16?text=No+Thumbnail';
+                          }}
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-medium text-sm truncate">
+                          {video.title}
+                        </h3>
+                        <div className="flex flex-col gap-1 mt-1 text-xs text-gray-500">
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {formatDuration(video.duration)}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Calendar className="h-3 w-3" />
+                            Created: {formatDate(video.createdTime)}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Calendar className="h-3 w-3" />
+                            Modified: {formatDate(video.modifiedTime)}
+                          </span>
+                          <Badge variant="outline" className="text-xs mt-1">
+                            ID: {video.videoId}
+                          </Badge>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {isLoadingMore && (
+            <div className="flex justify-center py-4">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
+          )}
+
+          {hasMore && !isLoadingMore && processedVideos.length > 0 && (
+            <div className="flex justify-center py-4">
+              <Button variant="outline" onClick={onLoadMore}>
+                Load More Videos
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter className="flex-shrink-0">
+          <Button 
+            variant="outline" 
+            onClick={() => {
+              onOpenChange(false);
+              setSelectedVideo(null);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSubmit}
+            disabled={!selectedVideo || isSubmitting}
+            className="bg-primary-600 hover:bg-primary-700"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Adding...
+              </>
+            ) : (
+              'Add Video'
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 const Classrooms = () => {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -55,24 +449,21 @@ const Classrooms = () => {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isAddVideoDialogOpen, setIsAddVideoDialogOpen] = useState(false);
   const [isPlayVideoDialogOpen, setIsPlayVideoDialogOpen] = useState(false);
+  const [isScheduleDialogOpen, setIsScheduleDialogOpen] = useState(false);
   const [selectedClassroomId, setSelectedClassroomId] = useState(null);
   const [selectedVideo, setSelectedVideo] = useState(null);
+  const [videoToSchedule, setVideoToSchedule] = useState(null);
   const [expandedSections, setExpandedSections] = useState({});
+  const [videoLoading, setVideoLoading] = useState(false);
+  const [videoError, setVideoError] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     departmentId: '',
     batchId: '',
   });
-  const [videoFormData, setVideoFormData] = useState({
-    videoId: '',
-    title: '',
-    file: null,
-  });
   const [videoPage, setVideoPage] = useState(1);
   const [hasMoreVideos, setHasMoreVideos] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [videoLoading, setVideoLoading] = useState(false);
-  const [videoError, setVideoError] = useState(false);
+  const [isLoadingMoreVideos, setIsLoadingMoreVideos] = useState(false);
 
   // Fetch departments, batches, and classrooms
   useEffect(() => {
@@ -91,8 +482,6 @@ const Classrooms = () => {
         const classroomResponses = await Promise.all(classroomPromises);
         const allClassrooms = classroomResponses.flatMap((res) => res);
         setClassrooms(allClassrooms);
-        
-        // Group classrooms by batch and department
         groupClassrooms(allClassrooms);
       } catch (error) {
         console.error('Failed to fetch initial data:', error);
@@ -109,6 +498,35 @@ const Classrooms = () => {
       fetchInitialData();
     }
   }, [user, toast]);
+
+  // Fetch Vimeo videos with pagination
+  useEffect(() => {
+    const fetchVimeoVideos = async () => {
+      try {
+        setIsLoadingMoreVideos(true);
+        const response = await classroomService.getVimeoVideos(videoPage, 50);
+        if (videoPage === 1) {
+          setVimeoVideos(response.videos || response);
+        } else {
+          setVimeoVideos((prev) => [...prev, ...(response.videos || response)]);
+        }
+        setHasMoreVideos(response.pagination?.hasMore || response.length === 50);
+      } catch (error) {
+        console.error('Failed to fetch Vimeo videos:', error);
+        toast({
+          title: 'Error',
+          description: error.response?.data?.message || 'Failed to load Vimeo videos',
+          variant: 'destructive',
+        });
+      } finally {
+        setIsLoadingMoreVideos(false);
+      }
+    };
+
+    if (user?.role === 'admin') {
+      fetchVimeoVideos();
+    }
+  }, [user, videoPage, toast]);
 
   // Group classrooms by batch and department
   const groupClassrooms = (classroomList) => {
@@ -141,31 +559,9 @@ const Classrooms = () => {
     setGroupedClassrooms(grouped);
   };
 
-  // Fetch Vimeo videos with pagination
-  useEffect(() => {
-    const fetchVimeoVideos = async () => {
-      try {
-        const response = await classroomService.getVimeoVideos(videoPage, 50);
-        setVimeoVideos((prev) => [...prev, ...response]);
-        setHasMoreVideos(response.length === 50);
-      } catch (error) {
-        console.error('Failed to fetch Vimeo videos:', error);
-        toast({
-          title: 'Error',
-          description: error.response?.data?.message || 'Failed to load Vimeo videos',
-          variant: 'destructive',
-        });
-      }
-    };
-    if (user?.role === 'admin') {
-      fetchVimeoVideos();
-    }
-  }, [user, videoPage, toast]);
-
   // Handle create classroom
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
     try {
       const response = await classroomService.createClassroom(formData);
       const updatedClassrooms = [...classrooms, response];
@@ -184,66 +580,32 @@ const Classrooms = () => {
         description: error.response?.data?.message || 'Failed to create classroom',
         variant: 'destructive',
       });
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
-  // Handle add video
-  const handleAddVideoSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      if (videoFormData.file) {
-        toast({
-          title: 'Info',
-          description: 'Video upload not implemented. Please select an existing video.',
-          variant: 'default',
-        });
-      } else if (videoFormData.videoId) {
-        const response = await classroomService.addVideoToClassroom(selectedClassroomId, {
-          videoId: videoFormData.videoId,
-          title: videoFormData.title,
-        });
-        
-        // Update classrooms and regrouped data
-        const updatedClassrooms = classrooms.map(cls => 
-          cls._id === selectedClassroomId ? response : cls
-        );
-        setClassrooms(updatedClassrooms);
-        groupClassrooms(updatedClassrooms);
-        
-        setIsAddVideoDialogOpen(false);
-        setVideoFormData({ videoId: '', title: '', file: null });
-        toast({
-          title: 'Success',
-          description: 'Video added to classroom!',
-        });
-      }
-    } catch (error) {
-      console.error('Failed to add video:', error);
-      toast({
-        title: 'Error',
-        description: error.response?.data?.message || 'Failed to add video',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
+  // Handle add video submission
+  const handleAddVideoSubmit = async (classroomId, videoData) => {
+    const response = await classroomService.addVideoToClassroom(classroomId, {
+      videoId: videoData.videoId,
+      title: videoData.title,
+    });
+    const updatedClassrooms = classrooms.map(cls => 
+      cls._id === classroomId ? response : cls
+    );
+    setClassrooms(updatedClassrooms);
+    groupClassrooms(updatedClassrooms);
+    return response;
   };
 
   // Handle remove video
   const handleRemoveVideo = async (classroomId, videoId) => {
     try {
       const response = await classroomService.removeVideoFromClassroom(classroomId, videoId);
-      
-      // Update classrooms and regrouped data
       const updatedClassrooms = classrooms.map(cls => 
         cls._id === classroomId ? response : cls
       );
       setClassrooms(updatedClassrooms);
       groupClassrooms(updatedClassrooms);
-      
       toast({
         title: 'Success',
         description: 'Video removed from classroom!',
@@ -282,9 +644,11 @@ const Classrooms = () => {
   };
 
   // Load more videos
-  const handleLoadMoreVideos = () => {
-    setVideoPage((prev) => prev + 1);
-  };
+  const handleLoadMoreVideos = useCallback(() => {
+    if (!isLoadingMoreVideos && hasMoreVideos) {
+      setVideoPage((prev) => prev + 1);
+    }
+  }, [isLoadingMoreVideos, hasMoreVideos]);
 
   // Toggle section expansion
   const toggleSection = (batchId, deptId) => {
@@ -294,22 +658,20 @@ const Classrooms = () => {
       [key]: !prev[key]
     }));
   };
-  const [isScheduleDialogOpen, setIsScheduleDialogOpen] = useState(false);
-  const [videoToSchedule, setVideoToSchedule] = useState(null);
-  
-  // Add this function to handle scheduling
+
+  // Handle schedule video
   const handleScheduleVideo = (video, classroomId) => {
     setVideoToSchedule(video);
     setSelectedClassroomId(classroomId);
     setIsScheduleDialogOpen(true);
   };
-  
+
   return (
     <MainLayout requiredRole="admin">
       <div className="mb-6 flex justify-between items-center">
         <h1 className="text-3xl font-heading font-bold">Classrooms</h1>
         <Button
-          className="bg-primary-600 hover:bg-primary-700 text-white"
+          className="bg-primary hover:bg-primary-700 text-white"
           onClick={() => setIsCreateDialogOpen(true)}
           disabled={departments.length === 0 || batches.length === 0}
         >
@@ -350,7 +712,7 @@ const Classrooms = () => {
               <CardContent className="space-y-6">
                 {Object.values(batch.departments).map(dept => {
                   const sectionKey = `${batch.id}-${dept.id}`;
-                  const isExpanded = expandedSections[sectionKey] !== false; // Default to expanded
+                  const isExpanded = expandedSections[sectionKey] !== false;
                   
                   return (
                     <div key={dept.id} className="border rounded-lg">
@@ -422,14 +784,14 @@ const Classrooms = () => {
                                                 Play
                                               </Button>
                                               <Button
-      variant="outline"
-      size="sm"
-      className="text-blue-600 hover:text-blue-700"
-      onClick={() => handleScheduleVideo(video, classroom._id)}
-    >
-      <Calendar className="h-4 w-4 mr-1" />
-      Schedule
-    </Button>
+                                                variant="outline"
+                                                size="sm"
+                                                className="text-blue-600 hover:text-blue-700"
+                                                onClick={() => handleScheduleVideo(video, classroom._id)}
+                                              >
+                                                <Calendar className="h-4 w-4 mr-1" />
+                                                Schedule
+                                              </Button>
                                               <Button
                                                 variant="destructive"
                                                 size="sm"
@@ -533,143 +895,34 @@ const Classrooms = () => {
                 variant="outline"
                 className="border-gray-300 text-gray-700 hover:bg-gray-50"
                 onClick={() => setIsCreateDialogOpen(false)}
-                disabled={isSubmitting}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 className="bg-primary-600 hover:bg-primary-700 text-white"
-                disabled={isSubmitting}
               >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Creating...
-                  </>
-                ) : (
-                  'Create'
-                )}
+                Create
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Add Video Dialog */}
-      <Dialog open={isAddVideoDialogOpen} onOpenChange={setIsAddVideoDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Add Video to Classroom</DialogTitle>
-            <DialogDescription>
-              Select an existing Vimeo video or upload a new one.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleAddVideoSubmit}>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="videoId">Select Existing Video</Label>
-                <Select
-                  value={videoFormData.videoId}
-                  onValueChange={(value) => {
-                    const video = vimeoVideos.find((v) => v.videoId === value);
-                    setVideoFormData({
-                      ...videoFormData,
-                      videoId: value,
-                      title: video?.title || '',
-                      file: null,
-                    });
-                  }}
-                >
-                  <SelectTrigger className="border-gray-300 focus:border-primary-600 focus:ring-primary-600">
-                    <SelectValue placeholder="Select video" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {vimeoVideos.length === 0 ? (
-                      <SelectItem value="loading" disabled>
-                        Loading videos...
-                      </SelectItem>
-                    ) : (
-                      vimeoVideos.map((video) => (
-                        <SelectItem key={video.videoId} value={video.videoId}>
-                          {video.title}
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
-                {hasMoreVideos && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full mt-2"
-                    onClick={handleLoadMoreVideos}
-                  >
-                    Load More Videos
-                  </Button>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label>Or Upload New Video</Label>
-                <Input
-                  type="file"
-                  accept="video/*"
-                  onChange={(e) =>
-                    setVideoFormData({
-                      ...videoFormData,
-                      file: e.target.files[0],
-                      videoId: '',
-                    })
-                  }
-                  className="border-gray-300"
-                  disabled
-                />
-                <p className="text-xs text-gray-500">
-                  Video upload is not yet available. Please select an existing video.
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="title">Video Title</Label>
-                <Input
-                  id="title"
-                  value={videoFormData.title}
-                  onChange={(e) =>
-                    setVideoFormData({ ...videoFormData, title: e.target.value })
-                  }
-                  placeholder="e.g., ADC BATCH CLASS 07"
-                  className="border-gray-300 focus:border-primary-600 focus:ring-primary-600"
-                  required
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                className="border-gray-300 text-gray-700 hover:bg-gray-50"
-                onClick={() => setIsAddVideoDialogOpen(false)}
-                disabled={isSubmitting}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                className=" hover:bg-[#1e2737] text-white"
-                disabled={isSubmitting || (!videoFormData.videoId && !videoFormData.file)}
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Adding...
-                  </>
-                ) : (
-                  'Add Video'
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {/* Enhanced Add Video Dialog */}
+      <EnhancedVideoSelector
+        open={isAddVideoDialogOpen}
+        onOpenChange={setIsAddVideoDialogOpen}
+        onVideoSelect={() => {}} // Not used since we handle submission directly
+        selectedVideoId={null} // Not needed since we track selection internally
+        vimeoVideos={vimeoVideos}
+        onLoadMore={handleLoadMoreVideos}
+        hasMore={hasMoreVideos}
+        isLoadingMore={isLoadingMoreVideos}
+        classroomId={selectedClassroomId}
+        onSubmit={handleAddVideoSubmit}
+        
+      />
 
       {/* Play Video Dialog */}
       <Dialog open={isPlayVideoDialogOpen} onOpenChange={setIsPlayVideoDialogOpen}>
@@ -721,19 +974,21 @@ const Classrooms = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Schedule Class Dialog */}
       <ScheduleClassDialog
-  open={isScheduleDialogOpen}
-  onOpenChange={setIsScheduleDialogOpen}
-  classroomId={selectedClassroomId}
-  video={videoToSchedule}
-  onScheduled={(updatedClassroom) => {
-    const updatedClassrooms = classrooms.map(cls => 
-      cls._id === selectedClassroomId ? updatedClassroom : cls
-    );
-    setClassrooms(updatedClassrooms);
-    groupClassrooms(updatedClassrooms);
-  }}
-/>
+        open={isScheduleDialogOpen}
+        onOpenChange={setIsScheduleDialogOpen}
+        classroomId={selectedClassroomId}
+        video={videoToSchedule}
+        onScheduled={(updatedClassroom) => {
+          const updatedClassrooms = classrooms.map(cls => 
+            cls._id === selectedClassroomId ? updatedClassroom : cls
+          );
+          setClassrooms(updatedClassrooms);
+          groupClassrooms(updatedClassrooms);
+        }}
+      />
     </MainLayout>
   );
 };

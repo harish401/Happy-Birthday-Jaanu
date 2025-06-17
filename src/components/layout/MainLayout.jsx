@@ -77,13 +77,13 @@ const MainLayoutContent = ({ children, requiredRole,hideNavigation = false  }) =
     );
   }
 
-  if (location.pathname !== '/settings' && user?.role !== requiredRole) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <p className="text-xl text-destructive">Check Terms and Conditions need to access feature</p>
-      </div>
-    );
-  }
+  // if (location.pathname !== '/settings' && user?.role !== requiredRole) {
+  //   return (
+  //     <div className="flex items-center justify-center min-h-screen">
+  //       <p className="text-xl text-destructive">Check Terms and Conditions need to access feature</p>
+  //     </div>
+  //   );
+  // }
 
   return (
     <div className="flex min-h-screen w-full bg-background">
@@ -123,6 +123,7 @@ const MainLayoutContent = ({ children, requiredRole,hideNavigation = false  }) =
 const MainLayout = ({ children, requiredRole }) => (
   <TermsProvider>
     <MainLayoutContent requiredRole={requiredRole}>
+      
       {children}
     </MainLayoutContent>
   </TermsProvider>

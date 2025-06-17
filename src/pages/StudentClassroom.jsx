@@ -1,3 +1,4 @@
+// components/StudentClassrooms.jsx
 import React, { useState, useEffect } from 'react';
 import MainLayout from '@/components/layout/MainLayout';
 import { Loader2, Play } from 'lucide-react';
@@ -28,14 +29,14 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import Vimeo from '@u-wave/react-vimeo';
 import classroomService from '@/lib/classroomService';
 import studentService from '@/lib/studentService';
 import { cn } from '@/lib/utils';
 import { format, parseISO } from 'date-fns';
 
-// Fallback for utcToZonedTime if date-fns-tz is unavailable
 let utcToZonedTime;
 try {
   utcToZonedTime = require('date-fns-tz').utcToZonedTime;
@@ -53,55 +54,70 @@ const StudentClassrooms = () => {
   const [selectedVideo, setSelectedVideo] = useState(null);
   const [videoLoading, setVideoLoading] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [selectedBatch, setSelectedBatch] = useState('all');
+  const [availableBatches, setAvailableBatches] = useState([]);
 
-  // Fetch classrooms for student's batch
   useEffect(() => {
-    const fetchStudentAndClassrooms = async () => {
+    const fetchVideosAndBatches = async () => {
       setIsLoading(true);
       try {
         if (!user?._id) {
-          toast({
-            title: 'Error',
-            description: 'User information missing. Please log in again.',
-            variant: 'destructive',
-          });
-          setIsLoading(false);
-          return;
+          throw new Error('User information missing');
         }
 
+        // Fetch student data
         const studentData = await studentService.getStudentByUserId(user._id);
-
-        if (!studentData?.batch) {
-          toast({
-            title: 'Error',
-            description: 'Batch information missing. Contact support.',
-            variant: 'destructive',
-          });
-          return;
+        if (!studentData?._id) {
+          throw new Error('Student profile not found');
         }
 
-        const classrooms = await classroomService.getClassroomsByBatch(studentData.batch._id);
-        setClassrooms(classrooms);
-      } catch (error) {
-        console.error('Failed to fetch data:', error);
-        toast({
-          title: 'Error',
-          description: error.message || 'Failed to load classrooms',
-          variant: 'destructive',
+        // Fetch videos for the student
+        const videos = await classroomService.getVideosForStudent(studentData._id);
+
+        // Extract unique batches from videos
+        const batches = [
+          { _id: 'all', year: 'All Batches' },
+          ...new Map(
+            videos
+              .filter((video) => video.batch)
+              .map((video) => [video.batch._id, video.batch])
+          ).values(),
+        ];
+        setAvailableBatches(batches);
+
+        // Group videos by classroom
+        const groupedVideos = {};
+        videos.forEach((video) => {
+          if (selectedBatch !== 'all' && video.batch?._id !== selectedBatch) {
+            return; // Filter by selected batch
+          }
+          if (!groupedVideos[video.classroomId]) {
+            groupedVideos[video.classroomId] = {
+              _id: video.classroomId,
+              name: video.classroomName,
+              department: video.department,
+              batch: video.batch,
+              videos: [],
+            };
+          }
+          groupedVideos[video.classroomId].videos.push(video);
         });
+
+        setClassrooms(Object.values(groupedVideos));
+      } catch (error) {
+        console.error('Failed to fetch videos:', error);
+        const message = error.response?.data?.message || error.message || 'Failed to load videos';
+        toast({ title: 'Error', description: message, variant: 'destructive' });
       } finally {
         setIsLoading(false);
       }
     };
 
     if (user?.role === 'student') {
-      fetchStudentAndClassrooms();
-    } else {
-      setIsLoading(false);
+      fetchVideosAndBatches();
     }
-  }, [user, toast]);
+  }, [user, toast, selectedBatch]);
 
-  // Handle video play
   const handlePlayVideo = (video) => {
     setSelectedVideo(video);
     setIsPlayVideoDialogOpen(true);
@@ -109,7 +125,6 @@ const StudentClassrooms = () => {
     setVideoError(false);
   };
 
-  // Handle video load and error
   const handleVideoLoad = () => {
     setVideoLoading(false);
   };
@@ -124,7 +139,6 @@ const StudentClassrooms = () => {
     });
   };
 
-  // Format date in IST
   const formatDateInIST = (dateString) => {
     if (!dateString) return 'N/A';
     const date = parseISO(dateString);
@@ -132,32 +146,57 @@ const StudentClassrooms = () => {
     return format(istDate, 'dd MMM yyyy, h:mm a');
   };
 
-  // Format schedule range in IST
   const formatSchedule = (startDate, endDate) => {
     if (!startDate || !endDate) return 'Not scheduled';
     const start = formatDateInIST(startDate);
     const end = formatDateInIST(endDate);
-    return `${start} - ${end.split(', ')[1]}`; // e.g., "26 Apr 2025, 12:00 PM - 12:30 PM"
+    return `${start} - ${end.split(', ')[1]}`;
   };
 
-  // Get status badge variant
   const getStatusVariant = (status) => {
     switch (status) {
       case 'active':
-        return 'success'; // Green
+        return 'success';
       case 'scheduled':
-        return 'default'; // Blue
+        return 'default';
       case 'expired':
-        return 'secondary'; // Gray
+        return 'secondary';
       default:
         return 'outline';
     }
   };
 
+  const getAssignmentType = (video, studentId) => {
+    if (video.schedulingType === 'specific' && video.specificStudents?.includes(studentId)) {
+      return 'Personal';
+    } else if (video.schedulingType === 'batch' && video.batches?.includes(video.batch?._id)) {
+      return 'Batch';
+    } else if (video.schedulingType === 'department') {
+      return 'Department';
+    } else if (video.schedulingType === 'all') {
+      return 'All Students';
+    }
+    return 'Unknown';
+  };
+
   return (
     <MainLayout requiredRole="student">
-      <div className="mb-6">
+      <div className="mb-6 flex justify-between items-center">
         <h1 className="text-3xl font-heading font-bold">My Classrooms</h1>
+        {availableBatches.length > 1 && (
+          <Select value={selectedBatch} onValueChange={setSelectedBatch}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Select Batch" />
+            </SelectTrigger>
+            <SelectContent>
+              {availableBatches.map((batch) => (
+                <SelectItem key={batch._id} value={batch._id}>
+                  {batch.year}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       <div className="space-y-6">
@@ -168,7 +207,7 @@ const StudentClassrooms = () => {
         ) : classrooms.length === 0 ? (
           <Card className="border border-gray-200 shadow-sm">
             <CardContent className="text-center py-8 text-gray-500">
-              No classrooms found for your batch.
+              No classrooms found for your {selectedBatch === 'all' ? 'batch' : 'selected batch'}.
             </CardContent>
           </Card>
         ) : (
@@ -191,6 +230,7 @@ const StudentClassrooms = () => {
                         <TableHead>Title</TableHead>
                         <TableHead>Schedule (IST)</TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead>Assigned To</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -198,11 +238,14 @@ const StudentClassrooms = () => {
                       {classroom.videos.map((video) => (
                         <TableRow key={video._id}>
                           <TableCell>{video.title}</TableCell>
-                          <TableCell>{video.startDate, video.endDate}</TableCell>
+                          <TableCell>{formatSchedule(video.startDate, video.endDate)}</TableCell>
                           <TableCell>
                             <Badge variant={getStatusVariant(video.status)} className="capitalize">
                               {video.status}
                             </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{getAssignmentType(video, user?._id)}</Badge>
                           </TableCell>
                           <TableCell className="text-right">
                             {video.status === 'expired' ? (
@@ -247,7 +290,6 @@ const StudentClassrooms = () => {
         )}
       </div>
 
-      {/* Play Video Dialog */}
       <Dialog open={isPlayVideoDialogOpen} onOpenChange={setIsPlayVideoDialogOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>

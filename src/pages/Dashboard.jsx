@@ -142,7 +142,23 @@ const AdminDashboard = () => {
       description: `From ${dashboardData.stats.pendingStudents} students`,
     },
   ];
+  const transformedDepartmentData = dashboardData.departmentStudentData.map(item => ({
+    key: item.name,
+    data: item.value,
+    color: item.color
+  }));
 
+  // Custom color scheme for consistent theming
+  const colorScheme = [
+    '#3B82F6', // Blue
+    '#10B981', // Emerald
+    '#F59E0B', // Amber
+    '#EF4444', // Red
+    '#8B5CF6', // Violet
+    '#06B6D4', // Cyan
+    '#84CC16', // Lime
+    '#F97316', // Orange
+  ];
   if (isLoading) {
     return (
       <MainLayout>
@@ -177,24 +193,35 @@ const AdminDashboard = () => {
           <CardContent>
             <div style={{ height: '250px' }}>
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={dashboardData.departmentStudentData}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                    label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                  >
-                    {dashboardData.departmentStudentData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
+<PieChart>
+  <Pie
+    data={dashboardData.departmentStudentData}
+    cx="50%"
+    cy="50%"
+    outerRadius={80}
+    fill="#8884d8"
+    dataKey="value"
+    // Remove the label prop entirely
+  >
+    {dashboardData.departmentStudentData.map((entry, index) => (
+      <Cell key={`cell-${index}`} fill={entry.color} />
+    ))}
+  </Pie>
+  <Tooltip 
+    formatter={(value, name) => [`${value} students`, name]}
+    labelFormatter={() => ''}
+  />
+  <Legend 
+    verticalAlign="bottom" 
+    height={60}
+    wrapperStyle={{ fontSize: '12px' }}
+    formatter={(value, entry) => (
+      <span style={{ color: entry.color }}>
+        {value}: {entry.payload.value} ({((entry.payload.value / dashboardData.stats.totalStudents) * 100).toFixed(1)}%)
+      </span>
+    )}
+  />
+</PieChart>
               </ResponsiveContainer>
             </div>
           </CardContent>

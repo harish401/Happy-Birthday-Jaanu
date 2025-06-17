@@ -182,6 +182,16 @@ const examService = {
     const response = await api.get('/questions');
     return response.data;
   },
+  async markForReview(attemptId, data) {
+    const response = await api.post(`/exam-attempts/${attemptId}/mark-review`, data);
+    return response.data;
+  },
+
+  // Get all marked for review questions
+  async getMarkedForReviewQuestions(attemptId) {
+    const response = await api.get(`/exam-attempts/${attemptId}/marked-for-review`);
+    return response.data;
+  },
 
   async getQuestion(id) {
     const response = await api.get(`/questions/${id}`);
@@ -352,6 +362,21 @@ async getExamSchedulesForBatch(batchId, studentId) {
 async getExamSchedulesForStudent(studentId) {
   const response = await api.get(`/exam-schedules/student/${studentId}`);
   return response.data;
+},
+async getQuestions(topic) {
+  const params = topic ? { topic } : {};
+  const response = await api.get('/questions', { params });
+  return response.data;
+},
+
+async getUniqueTopics () {
+  try {
+    const response = await api.get('/questions/topics');
+    return response.data;
+  } catch (error) {
+    console.error('Failed to fetch topics:', error);
+    return [];
+  }
 },
 };
 
