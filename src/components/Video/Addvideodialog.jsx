@@ -59,7 +59,7 @@ const AddVideoDialog = ({
                     variant="outline"
                     role="combobox"
                     aria-expanded={open}
-                    className="w-full justify-between border-gray-300 focus:border-primary-600 focus:ring-primary-600 text-left"
+                    className="w-full justify-between border-gray-300 focus:border-primary focus:ring-primary-600 text-left"
                   >
                     {videoFormData.videoId
                       ? vimeoVideos.find((v) => v.videoId === videoFormData.videoId)?.title
@@ -161,7 +161,7 @@ const AddVideoDialog = ({
             </Button>
             <Button
               type="submit"
-              className="bg-[#1e2737] hover:bg-[#2e3b50] text-white"
+            
               disabled={isSubmitting || (!videoFormData.videoId && !videoFormData.file)}
             >
               {isSubmitting ? (

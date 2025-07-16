@@ -180,11 +180,11 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { 
-  CheckCircle, 
-  XCircle, 
-  Clock, 
-  Info, 
+import {
+  CheckCircle,
+  XCircle,
+  Clock,
+  Info,
   Trophy,
   Target,
   BookmarkIcon,
@@ -193,7 +193,7 @@ import {
   TrendingUp,
   Award,
   FileText,
-  BarChart3
+  BarChart3,
 } from 'lucide-react';
 import {
   Table,
@@ -209,11 +209,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '@/components/ui/alert';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import examService from '@/lib/examService';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -301,16 +297,41 @@ const ExamResults = () => {
   const timeInSeconds = Math.floor((endTime - startTime) / 1000);
 
   // Calculate statistics
-  const totalQuestions = results.answers.length;
-  const correctAnswers = results.answers.filter(answer => answer.isCorrect).length;
-  const incorrectAnswers = results.answers.filter(answer => !answer.isCorrect && answer.selectedAnswer !== "Not answered").length;
-  const unansweredQuestions = results.answers.filter(answer => answer.selectedAnswer === "Not answered").length;
+  const totalScorableQuestions = results.totalScore; // Total sub-questions + simple/case-study questions
+  const totalQuestions = results.detailedResults.length;
+  let correctAnswers = 0;
+  let incorrectAnswers = 0;
+  let unansweredQuestions = 0;
+
+  results.detailedResults.forEach((answer) => {
+    if (answer.questionType === 'comprehensive') {
+      answer.subQuestions.forEach((subQuestion) => {
+        if (subQuestion.selectedAnswer === 'Not answered') {
+          unansweredQuestions++;
+        } else if (subQuestion.isCorrect) {
+          correctAnswers++;
+        } else {
+          incorrectAnswers++;
+        }
+      });
+    } else {
+      if (answer.selectedAnswer === 'Not answered') {
+        unansweredQuestions++;
+      } else if (answer.isCorrect) {
+        correctAnswers++;
+      } else {
+        incorrectAnswers++;
+      }
+    }
+  });
+
   const markedForReview = markedQuestions ? markedQuestions.totalMarked : 0;
-console.log('Marked Questions Count:', markedForReview);
+
   // Performance metrics
-  const accuracy = totalQuestions > 0 ? Math.round((correctAnswers / totalQuestions) * 100) : 0;
-  const attemptRate = totalQuestions > 0 ? Math.round(((totalQuestions - unansweredQuestions) / totalQuestions) * 100) : 0;
-  
+  const accuracy = totalScorableQuestions > 0 ? Math.round((correctAnswers / totalScorableQuestions) * 100) : 0;
+  const attemptRate =
+    totalScorableQuestions > 0 ? Math.round(((totalScorableQuestions - unansweredQuestions) / totalScorableQuestions) * 100) : 0;
+
   // Grade calculation
   const getGrade = (percentage) => {
     if (percentage >= 90) return { grade: 'A+', color: 'text-green-600', bg: 'bg-green-100' };
@@ -386,7 +407,7 @@ console.log('Marked Questions Count:', markedForReview);
               <CardContent className="space-y-6">
                 <div className="text-center">
                   <div className="text-6xl font-bold mb-2">
-                    <span className={results.percentage >= 60 ? "text-green-600" : "text-red-600"}>
+                    <span className={results.percentage >= 60 ? 'text-green-600' : 'text-red-600'}>
                       {results.percentage}%
                     </span>
                   </div>
@@ -397,9 +418,9 @@ console.log('Marked Questions Count:', markedForReview);
                     {performanceInfo.status}
                   </Badge>
                 </div>
-                
+
                 <Progress value={results.percentage} className="w-full h-3" />
-                
+
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
                   <div className="text-center p-4 bg-green-50 rounded-lg">
                     <CheckCircle className="w-8 h-8 text-green-600 mx-auto mb-2" />
@@ -439,7 +460,7 @@ console.log('Marked Questions Count:', markedForReview);
                   </p>
                 </CardContent>
               </Card>
-              
+
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Attempt Rate</CardTitle>
@@ -452,14 +473,14 @@ console.log('Marked Questions Count:', markedForReview);
                   </p>
                 </CardContent>
               </Card>
-              
+
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Time Efficiency</CardTitle>
                   <Clock className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{Math.round(timeTaken / totalQuestions * 10) / 10}</div>
+                  <div className="text-2xl font-bold">{Math.round(timeTaken / totalScorableQuestions * 10) / 10}</div>
                   <p className="text-xs text-muted-foreground">
                     Minutes per question
                   </p>
@@ -490,11 +511,11 @@ console.log('Marked Questions Count:', markedForReview);
                 <div className="space-y-2">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Total Questions:</span>
-                    <span>{totalQuestions}</span>
+                    <span>{totalScorableQuestions}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Questions Attempted:</span>
-                    <span>{totalQuestions - unansweredQuestions}</span>
+                    <span>{totalScorableQuestions - unansweredQuestions}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Pass Mark:</span>
@@ -514,78 +535,158 @@ console.log('Marked Questions Count:', markedForReview);
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-12">#</TableHead>
-                      <TableHead>Question</TableHead>
-                      <TableHead>Your Answer</TableHead>
-                      <TableHead>Correct Answer</TableHead>
-                      <TableHead>Explanation</TableHead>
-                      <TableHead className="w-20">Status</TableHead>
-                      <TableHead className="w-16">Points</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {results.answers.map((answer, index) => (
-                      <TableRow key={answer.questionId} className={answer.isCorrect ? "bg-green-50" : "bg-red-50"}>
-                        <TableCell className="font-medium">
-                          <div className="flex items-center space-x-2">
-                            <span>{index + 1}</span>
-                            {answer.isMarkedForReview && (
-                              <BookmarkIcon className="w-4 h-4 text-orange-500 fill-current" />
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="max-w-xs">
-                          <div className="truncate" title={answer.text}>
-                            {answer.text}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge 
-                            variant={answer.selectedAnswer === "Not answered" ? "destructive" : "outline"}
-                            className={answer.selectedAnswer === "Not answered" ? "text-amber-600 bg-amber-100" : ""}
-                          >
-                            {answer.selectedAnswer}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="bg-green-100 text-green-700">
-                            {answer.correctAnswer}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <div className="flex items-center text-muted-foreground cursor-pointer">
-                                  <Info className="h-4 w-4 mr-2" />
-                                  <span className="truncate max-w-[200px]">{answer.explanation}</span>
-                                </div>
-                              </TooltipTrigger>
-                              <TooltipContent className="max-w-sm">
-                                <p>{answer.explanation}</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        </TableCell>
-                        <TableCell>
-                          {answer.isCorrect ? (
-                            <CheckCircle className="h-5 w-5 text-green-500" />
-                          ) : (
-                            <XCircle className="h-5 w-5 text-red-500" />
-                          )}
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          <span className={answer.isCorrect ? "text-green-600" : "text-red-600"}>
-                            {answer.isCorrect ? answer.points || 1 : 0}
+                {results.detailedResults.map((answer, index) => (
+                  <Card key={answer.questionId} className="mb-6 border-l-4 border-l-primary">
+                    <CardHeader>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <span className="font-medium text-lg">
+                            Question {index + 1} ({answer.questionType})
                           </span>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                          {answer.isMarkedForReview && (
+                            <BookmarkIcon className="w-4 h-4 text-orange-500 fill-current" />
+                          )}
+                        </div>
+                        <Badge variant="outline" className="text-sm">
+                          {answer.questionType === 'comprehensive'
+                            ? `${answer.subQuestions.filter((sq) => sq.isCorrect).length}/${answer.subQuestions.length} correct`
+                            : answer.isCorrect
+                            ? 'Correct'
+                            : 'Incorrect'}
+                        </Badge>
+                      </div>
+                      {answer.clinicalScenario && (
+                        <div className="mt-2 p-4 bg-blue-50 rounded-md">
+                          <h4 className="font-medium mb-2">Clinical Scenario</h4>
+                          <p className="text-sm text-gray-700">{answer.clinicalScenario}</p>
+                        </div>
+                      )}
+                      <p className="text-lg font-medium mt-2">{answer.text}</p>
+                    </CardHeader>
+                    <CardContent>
+                      {answer.questionType === 'comprehensive' ? (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>#</TableHead>
+                              <TableHead>Sub-Question</TableHead>
+                              <TableHead>Your Answer</TableHead>
+                              <TableHead>Correct Answer</TableHead>
+                              <TableHead>Explanation</TableHead>
+                              <TableHead>Status</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {answer.subQuestions.map((subQuestion) => (
+                              <TableRow
+                                key={subQuestion.subQuestionIndex}
+                                className={subQuestion.isCorrect ? 'bg-green-50' : 'bg-red-50'}
+                              >
+                                <TableCell>{subQuestion.subQuestionIndex + 1}</TableCell>
+                                <TableCell className="max-w-xs">
+                                  <div className="truncate" title={subQuestion.text}>
+                                    {subQuestion.text}
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge
+                                    variant={subQuestion.selectedAnswer === 'Not answered' ? 'destructive' : 'outline'}
+                                    className={subQuestion.selectedAnswer === 'Not answered' ? 'text-amber-600 bg-amber-100' : ''}
+                                  >
+                                    {subQuestion.selectedAnswer}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant="outline" className="bg-green-100 text-green-700">
+                                    {subQuestion.correctAnswer}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  <TooltipProvider>
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <div className="flex items-center text-muted-foreground cursor-pointer">
+                                          <Info className="h-4 w-4 mr-2" />
+                                          <span className="truncate max-w-[200px]">{subQuestion.explanation}</span>
+                                        </div>
+                                      </TooltipTrigger>
+                                      <TooltipContent className="max-w-sm">
+                                        <p>{subQuestion.explanation}</p>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  </TooltipProvider>
+                                </TableCell>
+                                <TableCell>
+                                  {subQuestion.isCorrect ? (
+                                    <CheckCircle className="h-5 w-5 text-green-500" />
+                                  ) : (
+                                    <XCircle className="h-5 w-5 text-red-500" />
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      ) : (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Your Answer</TableHead>
+                              <TableHead>Correct Answer</TableHead>
+                              <TableHead>Explanation</TableHead>
+                              <TableHead>Status</TableHead>
+                              <TableHead>Points</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            <TableRow className={answer.isCorrect ? 'bg-green-50' : 'bg-red-50'}>
+                              <TableCell>
+                                <Badge
+                                  variant={answer.selectedAnswer === 'Not answered' ? 'destructive' : 'outline'}
+                                  className={answer.selectedAnswer === 'Not answered' ? 'text-amber-600 bg-amber-100' : ''}
+                                >
+                                  {answer.selectedAnswer}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="outline" className="bg-green-100 text-green-700">
+                                  {answer.correctAnswer}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <div className="flex items-center text-muted-foreground cursor-pointer">
+                                        <Info className="h-4 w-4 mr-2" />
+                                        <span className="truncate max-w-[200px]">{answer.explanation}</span>
+                                      </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent className="max-w-sm">
+                                      <p>{answer.explanation}</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
+                              </TableCell>
+                              <TableCell>
+                                {answer.isCorrect ? (
+                                  <CheckCircle className="h-5 w-5 text-green-500" />
+                                ) : (
+                                  <XCircle className="h-5 w-5 text-red-500" />
+                                )}
+                              </TableCell>
+                              <TableCell className="font-medium">
+                                <span className={answer.isCorrect ? 'text-green-600' : 'text-red-600'}>
+                                  {answer.isCorrect ? 1 : 0}
+                                </span>
+                              </TableCell>
+                            </TableRow>
+                          </TableBody>
+                        </Table>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
               </CardContent>
             </Card>
           </TabsContent>
@@ -598,10 +699,9 @@ console.log('Marked Questions Count:', markedForReview);
                   <span>Questions Marked for Review</span>
                 </CardTitle>
                 <p className="text-muted-foreground mt-2">
-                  {markedForReview > 0 
+                  {markedForReview > 0
                     ? `You marked ${markedForReview} question${markedForReview > 1 ? 's' : ''} for review during the exam.`
-                    : "You didn't mark any questions for review during this exam."
-                  }
+                    : "You didn't mark any questions for review during this exam."}
                 </p>
               </CardHeader>
               <CardContent>
@@ -613,12 +713,9 @@ console.log('Marked Questions Count:', markedForReview);
                 ) : markedForReview > 0 ? (
                   <div className="space-y-4">
                     {markedQuestions?.markedQuestions?.map((markedQuestion) => {
-                      // Find the corresponding answer details from results
-                      const answerDetails = results.answers.find(
-                        answer => answer.questionId === markedQuestion.questionId
+                      const answerDetails = results.detailedResults.find(
+                        (answer) => answer.questionId === markedQuestion.questionId
                       );
-                      console.log('markedQuestions:', markedQuestions);
-                      console.log('markedQuestions.markedQuestions:', markedQuestions?.markedQuestions);
                       return (
                         <Card key={markedQuestion.questionId} className="border-l-4 border-l-orange-500">
                           <CardContent className="pt-6">
@@ -626,62 +723,128 @@ console.log('Marked Questions Count:', markedForReview);
                               <div className="flex items-center space-x-2">
                                 <BookmarkIcon className="w-5 h-5 text-orange-500 fill-current" />
                                 <span className="font-medium text-lg">
-                                  Question {markedQuestion.questionNumber}
+                                  Question {markedQuestion.questionNumber} ({markedQuestion.questionType})
                                 </span>
-                                <Badge variant={markedQuestion.isAnswered ? "default" : "outline"}>
-                                  {markedQuestion.isAnswered ? "Answered" : "Not Answered"}
+                                <Badge variant={markedQuestion.isAnswered ? 'default' : 'outline'}>
+                                  {markedQuestion.isAnswered ? 'Answered' : 'Not Answered'}
                                 </Badge>
-                                {/* {answerDetails && (
-                                  <Badge variant={answerDetails.isCorrect ? "default" : "destructive"}>
-                                    {answerDetails.isCorrect ? "Correct" : "Incorrect"}
-                                  </Badge>
-                                )} */}
                               </div>
-                              <div className="text-right">
-                                {/* {answerDetails && (
-                                  <div className={`text-2xl font-bold ${answerDetails.isCorrect ? "text-green-600" : "text-red-600"}`}>
-                                    {answerDetails.isCorrect ? answerDetails.points || 1 : 0} pts
+                              {answerDetails && (
+                                <div className="text-right">
+                                  <div
+                                    className={`text-2xl font-bold ${
+                                      answerDetails.questionType === 'comprehensive'
+                                        ? answerDetails.subQuestions.every((sq) => sq.isCorrect)
+                                          ? 'text-green-600'
+                                          : 'text-red-600'
+                                        : answerDetails.isCorrect
+                                        ? 'text-green-600'
+                                        : 'text-red-600'
+                                    }`}
+                                  >
+                                    {answerDetails.questionType === 'comprehensive'
+                                      ? `${answerDetails.subQuestions.filter((sq) => sq.isCorrect).length}/${
+                                          answerDetails.subQuestions.length
+                                        }`
+                                      : answerDetails.isCorrect
+                                      ? '1'
+                                      : '0'}{' '}
+                                    pts
                                   </div>
-                                )} */}
-                              </div>
+                                </div>
+                              )}
                             </div>
-                            
+
                             <div className="space-y-4">
+                              {answerDetails.clinicalScenario && (
+                                <div>
+                                  <h4 className="font-medium mb-2">Clinical Scenario:</h4>
+                                  <p className="text-gray-700 bg-blue-50 p-3 rounded-md">{answerDetails.clinicalScenario}</p>
+                                </div>
+                              )}
                               <div>
                                 <h4 className="font-medium mb-2">Question:</h4>
                                 <p className="text-gray-700">{markedQuestion.text}</p>
                               </div>
-                              
-                              {/* {answerDetails && (
-                                <>
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div>
-                                      <h4 className="font-medium mb-2">Your Answer:</h4>
-                                      <Badge 
-                                        variant={answerDetails.selectedAnswer === "Not answered" ? "destructive" : "outline"}
-                                        className={`${answerDetails.selectedAnswer === "Not answered" ? "text-amber-600 bg-amber-100" : ""} text-sm`}
+
+                              {answerDetails && answerDetails.questionType === 'comprehensive' ? (
+                                <div>
+                                  <h4 className="font-medium mb-2">Sub-Questions:</h4>
+                                  {answerDetails.subQuestions.map((subQuestion) => (
+                                    <div key={subQuestion.subQuestionIndex} className="mb-4">
+                                      <p className="text-sm font-medium">
+                                        {subQuestion.subQuestionIndex + 1}. {subQuestion.text}
+                                      </p>
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+                                        <div>
+                                          <h5 className="font-medium">Your Answer:</h5>
+                                          <Badge
+                                            variant={subQuestion.selectedAnswer === 'Not answered' ? 'destructive' : 'outline'}
+                                            className={subQuestion.selectedAnswer === 'Not answered' ? 'text-amber-600 bg-amber-100' : ''}
+                                          >
+                                            {subQuestion.selectedAnswer}
+                                          </Badge>
+                                        </div>
+                                        <div>
+                                          <h5 className="font-medium">Correct Answer:</h5>
+                                          <Badge variant="outline" className="bg-green-100 text-green-700">
+                                            {subQuestion.correctAnswer}
+                                          </Badge>
+                                        </div>
+                                      </div>
+                                      <div className="mt-2">
+                                        <h5 className="font-medium">Explanation:</h5>
+                                        <p className="text-gray-600 bg-gray-50 p-3 rounded-md">{subQuestion.explanation}</p>
+                                      </div>
+                                      <div className="mt-2">
+                                        <Badge
+                                          variant={subQuestion.isCorrect ? 'default' : 'destructive'}
+                                          className={subQuestion.isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}
+                                        >
+                                          {subQuestion.isCorrect ? 'Correct' : 'Incorrect'}
+                                        </Badge>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                answerDetails && (
+                                  <>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                      <div>
+                                        <h4 className="font-medium mb-2">Your Answer:</h4>
+                                        <Badge
+                                          variant={answerDetails.selectedAnswer === 'Not answered' ? 'destructive' : 'outline'}
+                                          className={answerDetails.selectedAnswer === 'Not answered' ? 'text-amber-600 bg-amber-100' : ''}
+                                        >
+                                          {answerDetails.selectedAnswer}
+                                        </Badge>
+                                      </div>
+                                      <div>
+                                        <h4 className="font-medium mb-2">Correct Answer:</h4>
+                                        <Badge variant="outline" className="bg-green-100 text-green-700">
+                                          {answerDetails.correctAnswer}
+                                        </Badge>
+                                      </div>
+                                    </div>
+                                    {answerDetails.explanation && (
+                                      <div>
+                                        <h4 className="font-medium mb-2">Explanation:</h4>
+                                        <p className="text-gray-600 bg-gray-50 p-3 rounded-md">{answerDetails.explanation}</p>
+                                      </div>
+                                    )}
+                                    <div className="mt-2">
+                                      <Badge
+                                        variant={answerDetails.isCorrect ? 'default' : 'destructive'}
+                                        className={answerDetails.isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}
                                       >
-                                        {answerDetails.selectedAnswer}
+                                        {answerDetails.isCorrect ? 'Correct' : 'Incorrect'}
                                       </Badge>
                                     </div>
-                                    
-                                    <div>
-                                      <h4 className="font-medium mb-2">Correct Answer:</h4>
-                                      <Badge variant="outline" className="bg-green-100 text-green-700 text-sm">
-                                        {answerDetails.correctAnswer}
-                                      </Badge>
-                                    </div>
-                                  </div>
-                                  
-                                  {answerDetails.explanation && (
-                                    <div>
-                                      <h4 className="font-medium mb-2">Explanation:</h4>
-                                      <p className="text-gray-600 bg-gray-50 p-3 rounded-md">{answerDetails.explanation}</p>
-                                    </div>
-                                  )}
-                                </>
-                              )} */}
-                              
+                                  </>
+                                )
+                              )}
+
                               {!markedQuestion.isAnswered && (
                                 <Alert>
                                   <AlertCircle className="h-4 w-4" />
@@ -723,25 +886,32 @@ console.log('Marked Questions Count:', markedForReview);
                   <div className="space-y-3">
                     <div className="flex justify-between items-center">
                       <span className="text-sm font-medium">Correct Answers</span>
-                      <span className="text-sm text-muted-foreground">{correctAnswers}/{totalQuestions}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {correctAnswers}/{totalScorableQuestions}
+                      </span>
                     </div>
-                    <Progress value={(correctAnswers / totalQuestions) * 100} className="h-2" />
+                    <Progress value={(correctAnswers / totalScorableQuestions) * 100} className="h-2" />
                   </div>
-                  
+
                   <div className="space-y-3">
                     <div className="flex justify-between items-center">
                       <span className="text-sm font-medium">Questions Attempted</span>
-                      <span className="text-sm text-muted-foreground">{totalQuestions - unansweredQuestions}/{totalQuestions}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {totalScorableQuestions - unansweredQuestions}/{totalScorableQuestions}
+                      </span>
                     </div>
                     <Progress value={attemptRate} className="h-2" />
                   </div>
-                  
+
                   <div className="space-y-3">
                     <div className="flex justify-between items-center">
                       <span className="text-sm font-medium">Time Utilization</span>
                       <span className="text-sm text-muted-foreground">{timeTaken} min</span>
                     </div>
-                    <Progress value={Math.min((timeTaken / (results.questionPaper.duration || 60)) * 100, 100)} className="h-2" />
+                    <Progress
+                      value={Math.min((timeTaken / (results.questionPaper.duration || 60)) * 100, 100)}
+                      className="h-2"
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -780,14 +950,14 @@ console.log('Marked Questions Count:', markedForReview);
                         </AlertDescription>
                       </Alert>
                     )}
-                    
+
                     {unansweredQuestions > 0 && (
                       <Alert>
                         <Clock className="h-4 w-4" />
                         <AlertTitle>Time Management</AlertTitle>
                         <AlertDescription>
-                          You left {unansweredQuestions} question{unansweredQuestions > 1 ? 's' : ''} unanswered. 
-                          Consider practicing time management for future exams.
+                          You left {unansweredQuestions} question{unansweredQuestions > 1 ? 's' : ''} unanswered. Consider
+                          practicing time management for future exams.
                         </AlertDescription>
                       </Alert>
                     )}
@@ -797,10 +967,9 @@ console.log('Marked Questions Count:', markedForReview);
                         <BookmarkIcon className="h-4 w-4" />
                         <AlertTitle>Review Questions</AlertTitle>
                         <AlertDescription>
-                          You marked {markedForReview} questions for review. 
-                          {markedQuestions.markedQuestions?.filter(q => !q.isAnswered).length > 0 && 
-                            ` ${markedQuestions.markedQuestions.filter(q => !q.isAnswered).length} of them were left unanswered.`
-                          }
+                          You marked {markedForReview} questions for review.{' '}
+                          {markedQuestions.markedQuestions?.filter((q) => !q.isAnswered).length > 0 &&
+                            ` ${markedQuestions.markedQuestions.filter((q) => !q.isAnswered).length} of them were left unanswered.`}
                         </AlertDescription>
                       </Alert>
                     )}
@@ -810,7 +979,7 @@ console.log('Marked Questions Count:', markedForReview);
             </div>
           </TabsContent>
         </Tabs>
-        
+
         <div className="flex justify-center mt-8">
           <Button
             onClick={() => navigate('/student-exams')}

@@ -1,0 +1,84 @@
+
+
+  [
+    {
+      "text": "Diagnosis of Pulmonary Embolism",
+      "questionType": "case-study",
+      "topic": "Pulmonology",
+      "clinicalScenario": "A 45-year-old woman presents with sudden onset shortness of breath, chest pain, and palpitations. She recently returned from a long-haul flight. Her heart rate is 110 bpm, oxygen saturation is 90% on room air, and D-dimer is elevated. A CT pulmonary angiogram shows a filling defect in the right pulmonary artery.",
+      "difficulty": "medium",
+      "tags": ["pulmonary-embolism", "pulmonology", "emergency-medicine"],
+      "options": ["Pneumonia", "Pulmonary embolism", "Acute myocardial infarction", "Pneumothorax"],
+      "correctAnswer": "Pulmonary embolism",
+      "explanation": "The clinical presentation of sudden shortness of breath, chest pain, and tachycardia, combined with a recent long-haul flight and a positive CT pulmonary angiogram, confirms pulmonary embolism.",
+      "incorrectExplanations": [
+        "Pneumonia typically presents with fever, productive cough, and consolidation on imaging.",
+        "Acute myocardial infarction may cause chest pain but is less likely with normal ECG and elevated D-dimer.",
+        "Pneumothorax presents with unilateral chest pain and absent breath sounds, not seen here."
+      ]
+    },
+    {
+      "text": "Management of Diabetic Ketoacidosis",
+      "questionType": "case-study",
+      "topic": "Endocrinology",
+      "clinicalScenario": "A 24-year-old man with type 1 diabetes presents with nausea, vomiting, and confusion. His blood glucose is 450 mg/dL, arterial pH is 7.2, serum bicarbonate is 12 mEq/L, and urine ketones are positive.",
+      "difficulty": "hard",
+      "tags": ["diabetic-ketoacidosis", "endocrinology", "emergency-medicine"],
+      "options": ["Administer oral hypoglycemic agents", "Start IV insulin and fluids", "Give subcutaneous insulin", "Administer sodium bicarbonate"],
+      "correctAnswer": "Start IV insulin and fluids",
+      "explanation": "Diabetic ketoacidosis is managed with IV insulin to correct hyperglycemia and ketogenesis, along with IV fluids to address dehydration and electrolyte imbalances.",
+      "incorrectExplanations": [
+        "Oral hypoglycemic agents are not effective in type 1 diabetes or DKA.",
+        "Subcutaneous insulin is less effective in acute DKA due to poor tissue perfusion.",
+        "Sodium bicarbonate is reserved for severe acidosis (pH < 7.0)."
+      ]
+    },
+    {
+      "text": "Diagnosis of Acute Appendicitis",
+      "questionType": "case-study",
+      "topic": "Surgery",
+      "clinicalScenario": "A 30-year-old man presents with right lower quadrant abdominal pain, fever, and nausea. Physical exam reveals rebound tenderness at McBurney’s point. White blood cell count is 14,000/mm³, and a CT scan shows an inflamed appendix.",
+      "difficulty": "easy",
+      "tags": ["appendicitis", "surgery", "acute-abdomen"],
+      "options": ["Acute appendicitis", "Diverticulitis", "Cholecystitis", "Mesenteric ischemia"],
+      "correctAnswer": "Acute appendicitis",
+      "explanation": "Right lower quadrant pain, fever, rebound tenderness at McBurney’s point, and CT findings of an inflamed appendix are classic for acute appendicitis.",
+      "incorrectExplanations": [
+        "Diverticulitis typically occurs in older patients and involves left-sided pain.",
+        "Cholecystitis presents with right upper quadrant pain and positive Murphy’s sign.",
+        "Mesenteric ischemia is more common in older patients with vascular risk factors."
+      ]
+    },
+    {
+      "text": "Management of Community-Acquired Pneumonia",
+      "questionType": "case-study",
+      "topic": "Infectious Diseases",
+      "clinicalScenario": "A 50-year-old woman presents with fever, productive cough, and left-sided chest pain for 3 days. Chest X-ray shows left lower lobe consolidation. Vital signs: temperature 38.5°C, respiratory rate 22/min, oxygen saturation 94% on room air.",
+      "difficulty": "medium",
+      "tags": ["pneumonia", "infectious-diseases", "pulmonology"],
+      "options": ["Start antiviral therapy", "Administer broad-spectrum antibiotics", "Initiate IV corticosteroids", "Perform urgent bronchoscopy"],
+      "correctAnswer": "Administer broad-spectrum antibiotics",
+      "explanation": "Community-acquired pneumonia is treated with broad-spectrum antibiotics (e.g., amoxicillin-clavulanate or a macrolide) based on clinical presentation and imaging findings.",
+      "incorrectExplanations": [
+        "Antiviral therapy is indicated for viral infections like influenza, not bacterial pneumonia.",
+        "Corticosteroids are not routinely used in community-acquired pneumonia.",
+        "Bronchoscopy is reserved for diagnostic uncertainty or complications."
+      ]
+    },
+    {
+      "text": "Diagnosis of Rheumatoid Arthritis",
+      "questionType": "case-study",
+      "topic": "Rheumatology",
+      "clinicalScenario": "A 40-year-old woman presents with morning stiffness, joint pain, and swelling in her hands and wrists for 6 months. Laboratory tests show positive rheumatoid factor and anti-CCP antibodies. ESR is elevated at 50 mm/hr.",
+      "difficulty": "medium",
+      "tags": ["rheumatoid-arthritis", "rheumatology", "autoimmune"],
+      "options": ["Osteoarthritis", "Rheumatoid arthritis", "Systemic lupus erythematosus", "Psoriatic arthritis"],
+      "correctAnswer": "Rheumatoid arthritis",
+      "explanation": "Symmetric joint pain, morning stiffness lasting over 6 weeks, positive rheumatoid factor, and anti-CCP antibodies are diagnostic of rheumatoid arthritis.",
+      "incorrectExplanations": [
+        "Osteoarthritis typically affects weight-bearing joints and lacks systemic symptoms.",
+        "Systemic lupus erythematosus may involve joints but often includes other systemic features like rash or renal involvement.",
+        "Psoriatic arthritis is associated with psoriasis and asymmetric joint involvement."
+      ]
+    }
+  ]

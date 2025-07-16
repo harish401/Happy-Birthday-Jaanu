@@ -8,16 +8,19 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  CardDescription,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+  Calendar,
+  Clock,
+  CheckCircle,
+  AlertCircle,
+  PlayCircle,
+  XCircle,
+  History,
+} from 'lucide-react';
 import examService from '@/lib/examService';
 import studentService from '@/lib/studentService';
 
@@ -34,7 +37,6 @@ const StudentExams = () => {
       if (!user || user.role !== 'student') return;
       setIsLoading(true);
       try {
-        // Fetch the student profile
         const data = await studentService.getStudentByUserId(user._id);
         setStudentData(data);
       } catch (error) {
@@ -56,7 +58,6 @@ const StudentExams = () => {
       if (!studentData || !studentData._id) return;
       setIsLoading(true);
       try {
-        // Use the new endpoint that includes student-specific status
         const response = await examService.getExamSchedulesForStudent(studentData._id);
         setSchedules(response);
       } catch (error) {
@@ -78,8 +79,6 @@ const StudentExams = () => {
   const handleExamAction = (schedule) => {
     switch(schedule.studentStatus) {
       case 'not-started':
-        navigate(`/student-exams/take/${schedule._id}`);
-        break;
       case 'in-progress':
         navigate(`/student-exams/take/${schedule._id}`);
         break;
@@ -100,132 +99,125 @@ const StudentExams = () => {
     navigate('/student-exams/history');
   };
 
-  const renderActionButton = (schedule) => {
-    switch(schedule.studentStatus) {
-      case 'not-started':
-        return (
-          <Button onClick={() => handleExamAction(schedule)}>
-            Start Exam
-          </Button>
-        );
-      case 'in-progress':
-        return (
-          <Button onClick={() => handleExamAction(schedule)} variant="secondary">
-            Resume Exam
-          </Button>
-        );
-      case 'completed':
-        return (
-          <Button onClick={() => handleExamAction(schedule)} variant="outline">
-            View Results
-          </Button>
-        );
-      case 'expired':
-        return (
-          <Button onClick={() => handleExamAction(schedule)} variant="outline">
-            View Results
-          </Button>
-        );
-      case 'missed':
-        return (
-          <Button disabled variant="ghost">
-            Missed
-          </Button>
-        );
-      default:
-        return (
-          <Button disabled>
-            Unavailable
-          </Button>
-        );
+  const getStatusIcon = (status) => {
+    switch(status) {
+      case 'not-started': return <Clock className="h-5 w-5 text-blue-500" />;
+      case 'in-progress': return <PlayCircle className="h-5 w-5 text-yellow-500" />;
+      case 'completed': return <CheckCircle className="h-5 w-5 text-green-500" />;
+      case 'expired': return <AlertCircle className="h-5 w-5 text-orange-500" />;
+      case 'missed': return <XCircle className="h-5 w-5 text-red-500" />;
+      default: return <Clock className="h-5 w-5 text-gray-500" />;
     }
   };
 
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { 
+      month: 'short', 
+      day: 'numeric',
+      year: 'numeric'
+    });
+  };
+
+  const formatTime = (dateString) => {
+    const date = new Date(dateString);
+    return date.toLocaleTimeString('en-US', { 
+      hour: '2-digit', 
+      minute: '2-digit'
+    });
+  };
+
   return (
-    <MainLayout requiredRole="student">
+    <MainLayout requiredRole="student" className="font-poppins">
       <div className="mb-8">
-        <h1 className="text-3xl font-heading font-bold mb-1">My Exams</h1>
+        <h1 className="text-3xl font-bold mb-2">My Exams</h1>
         <p className="text-muted-foreground">View and take your scheduled exams and past results.</p>
       </div>
 
-      <div className="flex justify-end mb-4">
-        <Button onClick={handleViewHistory} variant="outline">
+      <div className="flex justify-end mb-6">
+        <Button onClick={handleViewHistory} className="flex items-center gap-2">
+          <History className="h-4 w-4" />
           View Exam History
         </Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Scheduled Exams</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Exam Title</TableHead>
-                <TableHead>Start Time</TableHead>
-                <TableHead>End Time</TableHead>
-                <TableHead>Admin Status</TableHead>
-                <TableHead>Your Status</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={6}>Loading...</TableCell>
-                </TableRow>
-              ) : schedules.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={6}>No scheduled exams found</TableCell>
-                </TableRow>
-              ) : (
-                schedules.map((schedule) => (
-                  <TableRow key={schedule._id}>
-                    <TableCell>{schedule.questionPaper?.title}</TableCell>
-                    <TableCell>{new Date(schedule.startTime).toLocaleString()}</TableCell>
-                    <TableCell>{new Date(schedule.endTime).toLocaleString()}</TableCell>
-                    <TableCell>{schedule.status}</TableCell>
-                    <TableCell>
-                      <span className={`px-2 py-1 rounded text-xs ${getStatusClass(schedule.studentStatus)}`}>
-                        {formatStatus(schedule.studentStatus)}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      {renderActionButton(schedule)}
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {isLoading ? (
+          <div className="col-span-full flex justify-center py-12">
+            <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-primary"></div>
+          </div>
+        ) : schedules.length === 0 ? (
+          <div className="col-span-full text-center py-8">
+            <div className="text-muted-foreground mb-2">No scheduled exams found</div>
+            <Button variant="outline">Check back later</Button>
+          </div>
+        ) : (
+          schedules.map((schedule) => (
+            <Card key={schedule._id} className="transition-all hover:shadow-lg">
+              <CardHeader className="pb-4">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <CardTitle className="text-xl">{schedule.questionPaper?.title}</CardTitle>
+                    <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
+                      <Calendar className="h-4 w-4" />
+                      {formatDate(schedule.startTime)}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-full">
+                    {getStatusIcon(schedule.studentStatus)}
+                    <span className="text-sm font-medium">
+                      {schedule.studentStatus === 'not-started' ? 'Not Started' : 
+                       schedule.studentStatus === 'in-progress' ? 'In Progress' : 
+                       schedule.studentStatus === 'completed' ? 'Completed' : 
+                       schedule.studentStatus === 'expired' ? 'Expired' : 
+                       schedule.studentStatus === 'missed' ? 'Missed' : 'Unknown'}
+                    </span>
+                  </div>
+                </div>
+              </CardHeader>
+              
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-1">Start Time</div>
+                      <div className="font-medium">{formatTime(schedule.startTime)}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-1">End Time</div>
+                      <div className="font-medium">{formatTime(schedule.endTime)}</div>
+                    </div>
+                  </div>
+                  
+                  {schedule.studentStatus === 'in-progress' && (
+                    <div>
+                      <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                        <span>Progress</span>
+                        <span>50%</span>
+                      </div>
+                      <Progress value={50} className="h-2" />
+                    </div>
+                  )}
+                  
+                  <Button 
+                    onClick={() => handleExamAction(schedule)}
+                    className="w-full mt-2"
+                    variant={schedule.studentStatus === 'in-progress' ? 'default' : 'outline'}
+                  >
+                    {schedule.studentStatus === 'not-started' ? 'Start Exam' : 
+                     schedule.studentStatus === 'in-progress' ? 'Continue Exam' : 
+                     schedule.studentStatus === 'completed' ? 'View Results' : 
+                     schedule.studentStatus === 'expired' ? 'View Results' : 
+                     schedule.studentStatus === 'missed' ? 'Exam Missed' : 'View Details'}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </div>
     </MainLayout>
   );
-};
-
-// Helper functions for formatting status
-const formatStatus = (status) => {
-  switch(status) {
-    case 'not-started': return 'Not Started';
-    case 'in-progress': return 'In Progress';
-    case 'completed': return 'Completed';
-    case 'expired': return 'Expired';
-    case 'missed': return 'Missed';
-    default: return 'Unknown';
-  }
-};
-
-const getStatusClass = (status) => {
-  switch(status) {
-    case 'not-started': return 'bg-blue-100 text-blue-800';
-    case 'in-progress': return 'bg-yellow-100 text-yellow-800';
-    case 'completed': return 'bg-green-100 text-green-800';
-    case 'expired': return 'bg-orange-100 text-orange-800';
-    case 'missed': return 'bg-gray-100 text-gray-800';
-    default: return 'bg-gray-100 text-gray-800';
-  }
 };
 
 export default StudentExams;

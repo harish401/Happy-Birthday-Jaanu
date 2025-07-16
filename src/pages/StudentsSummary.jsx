@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import MainLayout from '@/components/layout/MainLayout';
 import studentService from '@/lib/studentService';
 import examService from '@/lib/examService';
 import departmentService from '@/lib/departmentService';
-import { Loader2, ArrowLeft, CheckCircle, XCircle, Clock, CreditCard, Calendar, AlertCircle, DollarSign, Plus,FileText } from 'lucide-react';
+import classroomService from '@/lib/classroomService';
+import { Loader2, ArrowLeft, CheckCircle, XCircle, Clock, CreditCard, Calendar, AlertCircle, DollarSign, Plus, FileText, Film,Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -22,7 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const StudentsSummary = () => {
-  const { studentId } = useParams(); // Get studentId from URL
+  const { studentId } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [selectedStudentDetail, setSelectedStudentDetail] = useState(null);
@@ -37,62 +38,86 @@ const StudentsSummary = () => {
   });
   const [questionPapers, setQuestionPapers] = useState([]);
   const [isLoadingQuestionPapers, setIsLoadingQuestionPapers] = useState(false);
-
-  // Helper function to determine if student is fully paid
+  // State for video assignment
+  const [isAssignVideoDialogOpen, setIsAssignVideoDialogOpen] = useState(false);
+  const [vimeoVideos, setVimeoVideos] = useState([]);
+  const [classrooms, setClassrooms] = useState([]); // NEW: State for classrooms
+  const [selectedAssignment, setSelectedAssignment] = useState({
+    classroomId: '',
+    videoId: '',
+  });
+  const [isLoadingVideos, setIsLoadingVideos] = useState(false);
+  const [isLoadingClassrooms, setIsLoadingClassrooms] = useState(false); // NEW: Loading state for classrooms
+  const [videoSearch, setVideoSearch] = useState('');
+  const [videoPage, setVideoPage] = useState(1);
+  const [selectedDateRange, setSelectedDateRange] = useState({
+    startDate: new Date().toISOString().split('T')[0],
+    endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+  });
+  const [isLoadingMoreVideos, setIsLoadingMoreVideos] = useState(false);
+  const [hasMoreVideos, setHasMoreVideos] = useState(true);
+  const VIDEOS_PER_PAGE = 10;
+  
+  // Filter videos based on search and pagination
+  const filteredVideos = useMemo(() => {
+    if (!vimeoVideos) return [];
+    
+    let filtered = vimeoVideos.filter(video => 
+      video.title.toLowerCase().includes(videoSearch.toLowerCase())
+    );
+    
+    // Sort by creation date (newest first)
+    filtered.sort((a, b) => new Date(b.createdTime) - new Date(a.createdTime));
+    
+    return filtered;
+  }, [vimeoVideos, videoSearch]);
+  
+  const paginatedVideos = useMemo(() => {
+    const startIndex = 0;
+    const endIndex = videoPage * VIDEOS_PER_PAGE;
+    return filteredVideos.slice(startIndex, endIndex);
+  }, [filteredVideos, videoPage]);
+  
+  const loadMoreVideos = () => {
+    if (paginatedVideos.length < filteredVideos.length) {
+      setVideoPage(prev => prev + 1);
+    }
+  };
+  // Helper functions
   const isStudentFullyPaid = (student) => {
     if (!student?.paymentDetails) return false;
     return student.paymentDetails.remainingBalance === 0 && student.paymentDetails.totalDue > 0;
   };
 
-  // Helper function to calculate next payment date
   const calculateNextPaymentDate = (student) => {
     if (!student) return null;
-    
-    // If already fully paid, no next payment needed
     if (isStudentFullyPaid(student)) return null;
-    
-    // If no remaining balance, no payment needed
     if (!student.paymentDetails?.remainingBalance || student.paymentDetails.remainingBalance <= 0) {
       return null;
     }
-    
-    // If nextPaymentDate already exists, use it
     if (student.nextPaymentDate) {
       return new Date(student.nextPaymentDate);
     }
-    
-    // Calculate based on enrollment date + 30 days for first payment
     const enrollmentDate = new Date(student.createdAt);
     const nextPayment = new Date(enrollmentDate);
     nextPayment.setDate(nextPayment.getDate() + 30);
-    
     return nextPayment;
   };
 
-  // Helper function to get payment status with enhanced logic
   const getPaymentStatus = (student) => {
     if (!student?.paymentDetails) {
       return { status: 'unknown', color: 'gray', text: 'Unknown' };
     }
-
     const { totalDue, remainingBalance, totalPaid } = student.paymentDetails;
-    
-    // If no fee is set
     if (totalDue === 0) {
       return { status: 'no-fee', color: 'blue', text: 'No Fee Required' };
     }
-    
-    // If fully paid
     if (remainingBalance === 0) {
       return { status: 'paid', color: 'green', text: 'Fully Paid' };
     }
-    
-    // If partially paid
     if (totalPaid > 0 && remainingBalance > 0) {
       return { status: 'partial', color: 'yellow', text: 'Partially Paid' };
     }
-    
-    // If no payment made
     if (totalPaid === 0) {
       const nextPayment = calculateNextPaymentDate(student);
       if (nextPayment && nextPayment < new Date()) {
@@ -100,14 +125,11 @@ const StudentsSummary = () => {
       }
       return { status: 'pending', color: 'orange', text: 'Payment Pending' };
     }
-    
     return { status: 'pending', color: 'orange', text: 'Payment Pending' };
   };
 
-  // Helper function to get payment status badge
   const getPaymentStatusBadge = (student) => {
     const paymentStatus = getPaymentStatus(student);
-    
     const badgeClasses = {
       'paid': 'bg-green-100 text-green-800 border-green-200',
       'partial': 'bg-yellow-100 text-yellow-800 border-yellow-200',
@@ -116,7 +138,6 @@ const StudentsSummary = () => {
       'no-fee': 'bg-blue-100 text-blue-800 border-blue-200',
       'unknown': 'bg-gray-100 text-gray-800 border-gray-200'
     };
-
     const icons = {
       'paid': <CheckCircle className="h-3 w-3 mr-1" />,
       'partial': <Clock className="h-3 w-3 mr-1" />,
@@ -125,7 +146,6 @@ const StudentsSummary = () => {
       'no-fee': <CreditCard className="h-3 w-3 mr-1" />,
       'unknown': <XCircle className="h-3 w-3 mr-1" />
     };
-
     return (
       <Badge className={`${badgeClasses[paymentStatus.status]} flex items-center`}>
         {icons[paymentStatus.status]}
@@ -133,8 +153,7 @@ const StudentsSummary = () => {
       </Badge>
     );
   };
-
-  // Helper function to format currency
+ 
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -142,6 +161,90 @@ const StudentsSummary = () => {
       minimumFractionDigits: 0
     }).format(amount || 0);
   };
+
+  // Fetch Vimeo videos
+  const fetchVimeoVideos = async () => {
+    try {
+      setIsLoadingMoreVideos(true);
+      const response = await classroomService.getVimeoVideos(videoPage, 50);
+      if (videoPage === 1) {
+        setVimeoVideos(response.videos || response);
+      } else {
+        setVimeoVideos((prev) => [...prev, ...(response.videos || response)]);
+      }
+      setHasMoreVideos(response.pagination?.hasMore || response.length === 50);
+    } catch (error) {
+      console.error('Failed to fetch Vimeo videos:', error);
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to load Vimeo videos',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoadingMoreVideos(false);
+    }
+  };
+
+  // NEW: Fetch all classrooms
+  const fetchClassrooms = async () => {
+    setIsLoadingClassrooms(true);
+    try {
+      const response = await classroomService.getAllClassrooms();
+      console.log('Classrooms response:', response);
+      
+      let classroomList = [];
+      if (Array.isArray(response)) {
+        classroomList = response;
+      } else if (response && Array.isArray(response.data)) {
+        classroomList = response.data;
+      } else if (response && Array.isArray(response.classrooms)) {
+        classroomList = response.classrooms;
+      } else {
+        console.warn('Unexpected classrooms response format:', response);
+        toast({
+          title: 'Warning',
+          description: 'No classrooms found in response',
+          variant: 'default',
+        });
+      }
+
+      setClassrooms(classroomList);
+    } catch (error) {
+      console.error('Failed to fetch classrooms:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to load classrooms',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoadingClassrooms(false);
+    }
+  };
+
+  // Fetch student data and initialize
+  useEffect(() => {
+    const fetchStudentData = async () => {
+      setIsLoadingDetail(true);
+      try {
+        const studentData = await studentService.getStudentByUserId(studentId);
+        setSelectedStudentDetail(studentData);
+        await fetchExamResults(studentData);
+        await fetchQuestionPapers();
+        await fetchVimeoVideos();
+        await fetchClassrooms(); // NEW: Fetch classrooms
+      } catch (error) {
+        console.error('Failed to fetch student details:', error);
+        toast({
+          title: 'Error',
+          description: 'Failed to load student details',
+          variant: 'destructive',
+        });
+      } finally {
+        setIsLoadingDetail(false);
+      }
+    };
+    fetchStudentData();
+  }, [studentId,  videoPage, toast]);
 
   // Fetch question papers
   const fetchQuestionPapers = async () => {
@@ -166,52 +269,23 @@ const StudentsSummary = () => {
     }
   };
 
-  useEffect(() => {
-    const fetchStudentData = async () => {
-      setIsLoadingDetail(true);
-      try {
-        // Fetch student details by userId
-        const studentData = await studentService.getStudentByUserId(studentId);
-        setSelectedStudentDetail(studentData);
-        // Fetch exam results
-        await fetchExamResults(studentData);
-        // Fetch question papers for assign exam dialog
-        await fetchQuestionPapers();
-      } catch (error) {
-        console.error('Failed to fetch student details:', error);
-        toast({
-          title: 'Error',
-          description: 'Failed to load student details',
-          variant: 'destructive',
-        });
-      } finally {
-        setIsLoadingDetail(false);
-      }
-    };
-    fetchStudentData();
-  }, [studentId, toast]);
-
+  // Fetch exam results
   const fetchExamResults = async (studentData) => {
     setIsLoadingExamResults(true);
     try {
       const examResults = [];
-      // Check if studentData.exams exists and is an array
       if (studentData.exams && Array.isArray(studentData.exams) && studentData.exams.length > 0) {
-        // Fetch exam schedules for the student
         const scheduleDataArray = await examService.getExamSchedulesForStudent(studentData._id);
-        // Ensure scheduleDataArray is an array
         if (Array.isArray(scheduleDataArray)) {
           for (const scheduleData of scheduleDataArray) {
             try {
               if (scheduleData.attemptId) {
-                // Fetch detailed exam results for the attemptId
                 const resultData = await examService.getExamResults(scheduleData.attemptId);
                 examResults.push({
                   schedule: scheduleData,
                   result: resultData,
                 });
               } else {
-                // Exam scheduled but not attempted
                 examResults.push({
                   schedule: scheduleData,
                   result: null,
@@ -238,6 +312,103 @@ const StudentsSummary = () => {
     }
   };
 
+  // Updated handleAssignVideo
+  const handleAssignVideo = async () => {
+    console.log('Selected assignment:', selectedAssignment);
+    if (!selectedAssignment.classroomId || !selectedAssignment.videoId) {
+      toast({
+        title: 'Error',
+        description: 'Please select a classroom and a video',
+        variant: 'destructive',
+      });
+      return;
+    }
+  
+    // Validate date range
+    const startDate = new Date(selectedDateRange.startDate);
+    const endDate = new Date(selectedDateRange.endDate);
+    
+    if (startDate >= endDate) {
+      toast({
+        title: 'Error',
+        description: 'End date must be after start date',
+        variant: 'destructive',
+      });
+      return;
+    }
+  
+    try {
+      // First, check if video exists in classroom
+      const classroom = await classroomService.getClassroomById(selectedAssignment.classroomId);
+      const videoExists = classroom.videos?.some(video => video.videoId === selectedAssignment.videoId);
+  
+      if (!videoExists) {
+        // Add video to classroom if it doesn't exist
+        await classroomService.addVideoToClassroom(selectedAssignment.classroomId, {
+          videoId: selectedAssignment.videoId,
+          title: paginatedVideos.find(video => video.videoId === selectedAssignment.videoId)?.title || '',
+          schedulingType: 'specific',
+          specificStudents: [selectedStudentDetail._id],
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
+        });
+      } else {
+        // Update existing video schedule
+        await classroomService.updateVideoSchedule(
+          selectedAssignment.classroomId,
+          selectedAssignment.videoId,
+          {
+            title: paginatedVideos.find(video => video.videoId === selectedAssignment.videoId)?.title || '',
+            startDate: startDate.toISOString(),
+            endDate: endDate.toISOString(),
+            schedulingType: 'specific',
+            specificStudents: [selectedStudentDetail._id],
+            batches: [],
+            departments: [],
+          }
+        );
+      }
+  
+      const updatedStudentData = await studentService.getStudentByUserId(studentId);
+      setSelectedStudentDetail(updatedStudentData);
+      await fetchVimeoVideos();
+      setIsAssignVideoDialogOpen(false);
+      setSelectedAssignment({ classroomId: '', videoId: '' });
+      setVideoSearch('');
+      setVideoPage(1);
+      
+      toast({
+        title: 'Success',
+        description: 'Video assigned successfully',
+      });
+    } catch (error) {
+      console.error('Failed to assign video:', error);
+      toast({
+        title: 'Error',
+        description: `Failed to assign video: ${error.response?.data?.message || error.message}`,
+        variant: 'destructive',
+      });
+    }
+  };
+  
+  const formatDuration = (seconds) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    }
+    return `${minutes}m`;
+  };
+  
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  };
+
+  // Handle assign exam
   const handleAssignExam = async () => {
     if (!newSchedule.questionPaper || !newSchedule.startTime || !newSchedule.endTime) {
       toast({
@@ -247,9 +418,8 @@ const StudentsSummary = () => {
       });
       return;
     }
-
     try {
-      const response = await examService.scheduleExam({
+      await examService.scheduleExam({
         questionPaper: newSchedule.questionPaper,
         startTime: new Date(newSchedule.startTime).toISOString(),
         endTime: new Date(newSchedule.endTime).toISOString(),
@@ -257,7 +427,6 @@ const StudentsSummary = () => {
         specificStudents: [selectedStudentDetail._id],
         batches: [],
       });
-      // Refresh exam results to show the new schedule
       await fetchExamResults(selectedStudentDetail);
       setIsAssignExamDialogOpen(false);
       setNewSchedule({ questionPaper: '', startTime: '', endTime: '' });
@@ -275,6 +444,7 @@ const StudentsSummary = () => {
     }
   };
 
+  // Status badge and answer status icon
   const getStatusBadge = (status) => {
     switch (status) {
       case 'completed':
@@ -300,7 +470,6 @@ const StudentsSummary = () => {
   return (
     <MainLayout requiredRole="admin">
       <div className="container mx-auto py-8 px-4 sm:px-6 lg:px-8">
-        {/* Header with Back Button */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">
             <Button
@@ -317,7 +486,6 @@ const StudentsSummary = () => {
           </div>
         </div>
 
-        {/* Main Content */}
         {isLoadingDetail ? (
           <div className="flex justify-center py-12">
             <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -332,7 +500,6 @@ const StudentsSummary = () => {
               <TabsTrigger value="activity" className="text-sm">Activity</TabsTrigger>
             </TabsList>
 
-            {/* Profile Tab */}
             <TabsContent value="profile" className="space-y-6">
               <Card>
                 <CardHeader>
@@ -414,7 +581,249 @@ const StudentsSummary = () => {
               </Card>
             </TabsContent>
 
-            {/* Enhanced Payments Tab */}
+            <TabsContent value="classrooms" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <CardTitle className="text-xl flex items-center gap-2">
+                        <div className="p-2 bg-green-100 rounded-lg">
+                          <svg className="h-5 w-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                          </svg>
+                        </div>
+                        Assigned Classrooms
+                      </CardTitle>
+                      <CardDescription>Classroom access and enrollment details</CardDescription>
+                    </div>
+                    <Button
+                      onClick={() => setIsAssignVideoDialogOpen(true)}
+                      className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700"
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Assign Video
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {selectedStudentDetail.classrooms && selectedStudentDetail.classrooms.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {selectedStudentDetail.classrooms.map((classroom, index) => (
+                        <Card key={index} className="border-l-4 border-l-green-500 hover:shadow-md transition-shadow">
+                          <CardHeader className="pb-3">
+                            <div className="flex items-start justify-between">
+                              <div>
+                                <CardTitle className="text-lg text-green-700">{classroom.name}</CardTitle>
+                                <CardDescription className="flex items-center gap-2 mt-1">
+                                  <Badge variant="outline" className="text-xs">
+                                    {classroom.department?.name || 'General'}
+                                  </Badge>
+                                  <span className="text-xs text-muted-foreground">•</span>
+                                  <span className="text-xs text-muted-foreground">
+                                    Batch: {classroom.batch?.year || 'N/A'}
+                                  </span>
+                                </CardDescription>
+                              </div>
+                              <div className="text-right">
+                                <Badge className="bg-green-100 text-green-800">
+                                  <div className="flex items-center gap-1">
+                                    <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                    </svg>
+                                    {classroom.videos?.length || 0} Videos
+                                  </div>
+                                </Badge>
+                              </div>
+                            </div>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="space-y-3">
+                              <div className="flex items-center justify-between text-sm">
+                                <span className="text-muted-foreground">Status:</span>
+                                <Badge variant="success" className="bg-green-50 text-green-700 border-green-200">
+                                  Active
+                                </Badge>
+                              </div>
+                              <div className="flex items-center justify-between text-sm">
+                                <span className="text-muted-foreground">Access Level:</span>
+                                <span className="font-medium">Full Access</span>
+                              </div>
+                              {classroom.description && (
+                                <div className="text-sm">
+                                  <span className="text-muted-foreground">Description:</span>
+                                  <p className="mt-1 text-sm">{classroom.description}</p>
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <div className="p-4 bg-green-50 rounded-full w-16 h-16 mx-auto mb-4">
+                        <svg className="h-6 w-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                      </div>
+                      <p className="text-lg font-medium mb-2">No Classrooms Assigned</p>
+                      <p className="text-sm">This student hasn't been assigned to any classrooms yet</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="border-t-4 border-t-purple-600">
+                <CardHeader>
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    <div className="p-2 bg-purple-100 rounded-lg">
+                      <svg className="h-5 w-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.828 14.828a4 2 0 01-5.656 0M9 10h1m4 0h1m-5 4h-6m-4a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+                      </svg>
+                    </div>
+                    Video Learning History
+                  </CardTitle>
+                  <CardDescription>Recent video engagement and watch history</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {selectedStudentDetail.videoHistory && selectedStudentDetail.videoHistory.length > 0 ? (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                        <Card className="bg-gradient-to-r from-purple-50 to-purple-100">
+                          <CardContent className="p-4 text-center">
+                            <div className="text-2xl font-bold text-purple-600">
+                              {selectedStudentDetail.videoHistory.length}
+                            </div>
+                            <p className="text-sm text-purple-700">Total Videos</p>
+                          </CardContent>
+                        </Card>
+                        <Card className="bg-gradient-to-r from-blue-50 to-blue-100">
+                          <CardContent className="p-4 text-center">
+                            <div className="text-2xl font-bold text-blue-600">
+                              {Math.round(selectedStudentDetail.videoHistory.reduce((acc, video) => acc + (video.duration || 0), 0) / 60)} min
+                            </div>
+                            <p className="text-sm text-blue-700">Watch Time</p>
+                          </CardContent>
+                        </Card>
+                        <Card className="bg-gradient-to-r from-indigo-50 to-indigo-100">
+                          <CardContent className="p-4 text-center">
+                            <div className="text-2xl font-bold text-indigo-600">
+                              {selectedStudentDetail.videoHistory.filter(v => v.status === 'active').length}
+                            </div>
+                            <p className="text-sm text-indigo-700">Active Videos</p>
+                          </CardContent>
+                        </Card>
+                      </div>
+                      <div className="space-y-3">
+                        <h4 className="font-semibold text-base flex items-center gap-2">
+                          <svg className="h-4 w-4 text-purple-600">
+                            <path strokeLinecap="round" stroke="currentColor" fill="none" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447-.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                          </svg>
+                          Recent Videos Watched
+                        </h4>
+                        {selectedStudentDetail.videoHistory.map((video, index) => (
+                          <Card key={index} className="hover:shadow-md transition-all duration-200">
+                            <CardContent className="p-4">
+                              <div className="flex items-start gap-4">
+                                <div className="flex-shrink-0">
+                                  {video.thumbnail ? (
+                                    <img 
+                                      src={video.thumbnail} 
+                                      alt={video.title}
+                                      className="w-32 h-12 object-cover rounded-lg border-2 border-purple-200"
+                                    />
+                                  ) : (
+                                    <div className="w-20 h-12 bg-gradient-to-br from-purple-100 to-purple-200 rounded-lg flex items-center justify-center border-2">
+                                      <svg className="h-6 w-6 text-purple-500">
+                                        <path strokeLinecap="round" stroke="currentColor" fill="none" strokeLinejoin="round" strokeWidth="500" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h1m4 0h1m-5-0m-4h-6m-2a2 h-4 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+                                      </svg>
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-start justify-between mb-2">
+                                    <div className="flex-1">
+                                      <h5 className="font-medium text-base text-gray-900 truncate">
+                                        {video.title}
+                                      </h5>
+                                      <p className="text-sm text-muted-foreground mt-1">
+                                        Classroom: {video.classroomName}
+                                      </p>
+                                    </div>
+                                    <Badge 
+                                      className={`ml-2 ${
+                                        video.status === 'active' 
+                                          ? 'bg-green-100 text-green-800 border-green-200' 
+                                          : 'bg-gray-100 text-gray-800 border-gray-200'
+                                      }`}
+                                    >
+                                      {video.status}
+                                    </Badge>
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-muted-foreground">
+                                    <div className="flex items-center gap-1">
+                                      <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                      </svg>
+                                      Duration: {Math.floor((video.duration || 0) / 60)}:{((video.duration || 0) % 60).toString().padStart(2, '0')}
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                      <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                      </svg>
+                                      Uploaded: {new Date(video.uploadedAt).toLocaleDateString('en-IN')}
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                      <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                      </svg>
+                                      Video ID: {video.videoId}
+                                    </div>
+                                  </div>
+                                  {video.startDate && video.endDate && (
+                                    <div className="mt-3 p-2 bg-purple-50 rounded-lg border border-purple-200">
+                                      <div className="flex items-center justify-between text-xs">
+                                        <div className="flex items-center gap-2 text-purple-700">
+                                          <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                          </svg>
+                                          Schedule: {new Date(video.startDate).toLocaleString('en-IN', {
+                                            month: 'short',
+                                            day: 'numeric',
+                                            hour: '2-digit',
+                                            minute: '2-digit'
+                                          })} - {new Date(video.endDate).toLocaleString('en-IN', {
+                                            hour: '2-digit',
+                                            minute: '2-digit'
+                                          })}
+                                        </div>
+                                        <Badge variant="outline" className="text-xs bg-white">
+                                          {Math.round((new Date(video.endDate) - new Date(video.startDate)) / (1000 * 60))} min session
+                                        </Badge>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <div className="p-4 bg-purple-50 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                        <svg className="h-8 w-8 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                      </div>
+                      <p className="text-lg font-medium mb-2">No Video History</p>
+                      <p className="text-sm">This student hasn't watched any videos yet</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
             <TabsContent value="payments" className="space-y-6">
               <Card>
                 <CardHeader>
@@ -693,10 +1102,10 @@ const StudentsSummary = () => {
                                   </div>
                                 </div>
                                 {/* Question-wise Analysis */}
-                                <div className="space-y-4">
+                                {/* <div className="space-y-4">
                                   <h4 className="font-semibold text-lg">Question-wise Analysis</h4>
                                   <div className="space-y-3">
-                                    {examData.result.answers.map((answer, qIndex) => (
+                                    {examData?.result?.answers?.map((answer, qIndex) => (
                                       <Card key={qIndex} className="p-4">
                                         <div className="space-y-3">
                                           <div className="flex items-start justify-between">
@@ -757,7 +1166,7 @@ const StudentsSummary = () => {
                                       </Card>
                                     ))}
                                   </div>
-                                </div>
+                                </div> */}
                               </div>
                             ) : (
                               <div className="text-center py-8 text-muted-foreground">
@@ -779,70 +1188,6 @@ const StudentsSummary = () => {
                 </CardContent>
               </Card>
             </TabsContent>
-
-            {/* Classrooms Tab */}
-            <TabsContent value="classrooms" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-xl">Assigned Classrooms</CardTitle>
-                  <CardDescription>Videos and learning materials accessible to this student</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {selectedStudentDetail.classrooms && selectedStudentDetail.classrooms.length > 0 ? (
-                    <div className="space-y-4">
-                      {selectedStudentDetail.classrooms.map((classroom, index) => (
-                        <Card key={index} className="border-l-4 border-l-green-500">
-                          <CardHeader>
-                            <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
-                              <div>
-                                <CardTitle className="text-lg">{classroom.name}</CardTitle>
-                                <CardDescription>
-                                  {classroom.department?.name || 'General'} - {classroom.batch?.year}
-                                </CardDescription>
-                              </div>
-                              <Badge variant="outline">
-                                {classroom.videos?.length || 0} Videos
-                              </Badge>
-                            </div>
-                          </CardHeader>
-                          <CardContent>
-                            {classroom.videos && classroom.videos.length > 0 ? (
-                              <div className="space-y-2">
-                                <h5 className="font-medium text-sm">Available Videos:</h5>
-                                <div className="space-y-2">
-                                  {classroom.videos.map((video, vIndex) => (
-                                    <div key={vIndex} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                                      <div>
-                                        <p className="text-sm font-medium">{video.title}</p>
-                                        <p className="text-xs text-muted-foreground">
-                                          Uploaded: {new Date(video.uploadedAt).toLocaleDateString()}
-                                        </p>
-                                      </div>
-                                      <Badge variant={video.status === 'active' ? 'success' : 'secondary'}>
-                                        {video.status}
-                                      </Badge>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            ) : (
-                              <p className="text-sm text-muted-foreground">No videos available</p>
-                            )}
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-12 text-muted-foreground">
-                      <p className="text-lg font-medium mb-2">No Classrooms Assigned</p>
-                      <p className="text-sm">This student hasn't been assigned to any classrooms yet</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* Activity Tab */}
             <TabsContent value="activity" className="space-y-6">
               <Card>
                 <CardHeader>
@@ -851,7 +1196,6 @@ const StudentsSummary = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-6">
-                    {/* Enquiries Section */}
                     {selectedStudentDetail.enquiries && selectedStudentDetail.enquiries.length > 0 && (
                       <div>
                         <h5 className="font-medium text-base mb-2">Enquiries</h5>
@@ -860,8 +1204,6 @@ const StudentsSummary = () => {
                         </Badge>
                       </div>
                     )}
-
-                    {/* Account Information */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                       <div>
                         <Label className="text-sm font-medium text-muted-foreground">Account Created</Label>
@@ -906,8 +1248,6 @@ const StudentsSummary = () => {
                         </p>
                       </div>
                     </div>
-
-                    {/* Exam Activity Summary */}
                     {examResults.length > 0 && (
                       <div className="mt-6">
                         <h5 className="font-medium text-base mb-3">Exam Performance Summary</h5>
@@ -957,7 +1297,6 @@ const StudentsSummary = () => {
           </div>
         )}
 
-        {/* Assign Exam Dialog */}
         <Dialog open={isAssignExamDialogOpen} onOpenChange={setIsAssignExamDialogOpen}>
           <DialogContent className="max-w-lg">
             <DialogHeader>
@@ -1029,6 +1368,202 @@ const StudentsSummary = () => {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <Dialog open={isAssignVideoDialogOpen} onOpenChange={setIsAssignVideoDialogOpen}>
+  <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden">
+    <DialogHeader>
+      <DialogTitle className="flex items-center gap-2">
+        <Plus className="h-5 w-5 text-purple-600" />
+        Assign Video to {selectedStudentDetail?.name}
+      </DialogTitle>
+    </DialogHeader>
+    
+    <div className="grid gap-6 py-4 overflow-y-auto max-h-[calc(90vh-200px)]">
+      {/* Classroom Selection */}
+      <div>
+        <Label htmlFor="classroomId" className="flex items-center gap-2 mb-2">
+          <svg className="h-4 w-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+          </svg>
+          Classroom
+        </Label>
+        <Select
+          value={selectedAssignment.classroomId}
+          onValueChange={(value) => setSelectedAssignment(prev => ({ ...prev, classroomId: value }))}
+        >
+          <SelectTrigger id="classroomId">
+            <SelectValue placeholder="Select Classroom" />
+          </SelectTrigger>
+          <SelectContent>
+            {isLoadingClassrooms ? (
+              <SelectItem value="loading">Loading...</SelectItem>
+            ) : classrooms.length === 0 ? (
+              <SelectItem value="no-classrooms">No classrooms available</SelectItem>
+            ) : (
+              classrooms.map((classroom) => (
+                <SelectItem key={classroom.id} value={classroom._id}>
+                  {classroom.name}
+                </SelectItem>
+              ))
+            )}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Date Range Selection */}
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <Label htmlFor="startDate" className="flex items-center gap-2 mb-2">
+            <Calendar className="h-4 w-4 text-purple-600" />
+            Start Date
+          </Label>
+          <input
+            type="date"
+            id="startDate"
+            value={selectedDateRange.startDate}
+            onChange={(e) => setSelectedDateRange(prev => ({ ...prev, startDate: e.target.value }))}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+          />
+        </div>
+        <div>
+          <Label htmlFor="endDate" className="flex items-center gap-2 mb-2">
+            <Calendar className="h-4 w-4 text-purple-600" />
+            End Date
+          </Label>
+          <input
+            type="date"
+            id="endDate"
+            value={selectedDateRange.endDate}
+            onChange={(e) => setSelectedDateRange(prev => ({ ...prev, endDate: e.target.value }))}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+          />
+        </div>
+      </div>
+
+      {/* Video Selection */}
+      <div>
+        <Label className="flex items-center gap-2 mb-2">
+          <Film className="h-4 w-4 text-purple-600" />
+          Video
+        </Label>
+        
+        {/* Video Search */}
+        <div className="relative mb-3">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search videos..."
+            value={videoSearch}
+            onChange={(e) => {
+              setVideoSearch(e.target.value);
+              setVideoPage(1); // Reset pagination when searching
+            }}
+            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+          />
+        </div>
+
+        {/* Video List */}
+        <div className="border border-gray-200 rounded-md max-h-64 overflow-y-auto">
+          {isLoadingVideos ? (
+            <div className="p-4 text-center text-gray-500">Loading videos...</div>
+          ) : paginatedVideos.length === 0 ? (
+            <div className="p-4 text-center text-gray-500">
+              {videoSearch ? 'No videos found matching your search' : 'No videos available'}
+            </div>
+          ) : (
+            <>
+              {paginatedVideos.map((video) => (
+                <div
+                  key={video.videoId}
+                  className={`p-3 border-b border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors ${
+                    selectedAssignment.videoId === video.videoId ? 'bg-purple-50 border-purple-200' : ''
+                  }`}
+                  onClick={() => {
+                    console.log('Selected video:', video);
+                    setSelectedAssignment(prev => ({
+                      ...prev,
+                      videoId: video.videoId,
+                    }));
+                  }}
+                >
+                  <div className="flex items-start gap-3">
+                    <img
+                      src={video.thumbnail}
+                      alt={video.title}
+                      className="w-16 h-9 object-cover rounded"
+                      onError={(e) => {
+                        e.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCA2NCAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjM2IiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik0yNiAyMkwyNiAxNEwzMiAxOEwyNiAyMloiIGZpbGw9IiM5Q0EzQUYiLz4KPC9zdmc+';
+                      }}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-medium text-sm text-gray-900 truncate">
+                        {video.title}
+                      </h4>
+                      <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
+                        <span>{formatDuration(video.duration)}</span>
+                        <span>•</span>
+                        <span>{formatDate(video.createdTime)}</span>
+                      </div>
+                    </div>
+                    {selectedAssignment.videoId === video.videoId && (
+                      <div className="w-4 h-4 bg-purple-600 rounded-full flex items-center justify-center">
+                        <svg className="w-2 h-2 text-white" fill="currentColor" viewBox="0 0 8 8">
+                          <path d="M3 0l1.5 1.5-1.5 1.5-.5-.5 1-1-1-1 .5-.5z"/>
+                        </svg>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+              
+              {/* Load More Button */}
+              {paginatedVideos.length < filteredVideos.length && (
+                <div className="p-3 text-center border-t">
+                  <button
+                    onClick={loadMoreVideos}
+                    className="text-purple-600 hover:text-purple-800 text-sm font-medium"
+                    disabled={isLoadingMoreVideos}
+                  >
+                    {isLoadingMoreVideos ? 'Loading...' : `Load More (${filteredVideos.length - paginatedVideos.length} remaining)`}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+
+    <DialogFooter>
+      <Button 
+        variant="outline" 
+        onClick={() => {
+          setIsAssignVideoDialogOpen(false);
+          setVideoSearch('');
+          setVideoPage(1);
+          setSelectedDateRange({
+            startDate: new Date().toISOString().split('T')[0],
+            endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+          });
+        }}
+      >
+        Cancel
+      </Button>
+      <Button
+        onClick={handleAssignVideo}
+        disabled={
+          isLoadingClassrooms || 
+          isLoadingVideos || 
+          !selectedAssignment.classroomId || 
+          !selectedAssignment.videoId ||
+          new Date(selectedDateRange.startDate) >= new Date(selectedDateRange.endDate)
+        }
+      >
+        Assign Video
+      </Button>
+    </DialogFooter>
+  </DialogContent>
+</Dialog>
       </div>
     </MainLayout>
   );

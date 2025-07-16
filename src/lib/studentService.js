@@ -39,6 +39,26 @@ const studentService = {
     const response = await api.get(`/students`);
     return response.data;
   },
+  getRecycledStudents: async () => {
+    const response = await api.get('/students/recycle');
+    return response.data;
+  },
+  moveToRecycleBin: async (studentId, reason = 'Expired') => {
+    const response = await api.post(`/students/${studentId}/recycle`, { reason });
+    return response.data;
+  },
+  restoreFromRecycleBin: async (recycledStudentId) => {
+    const response = await api.post(`/students/recycle/${recycledStudentId}/restore`);
+    return response.data;
+  },
+  permanentDeleteFromRecycleBin: async (recycledStudentId) => {
+    const response = await api.delete(`/students/recycle/${recycledStudentId}`);
+    return response.data;
+  },
+DeleteStudent: async (recycledStudentId) => {
+    const response = await api.delete(`/students/${recycledStudentId}`);
+    return response.data;
+  },
 };
 
 export default studentService;

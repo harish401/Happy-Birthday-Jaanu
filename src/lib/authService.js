@@ -30,6 +30,26 @@ const authService = {
   getCurrentUser: () => {
     const userString = localStorage.getItem('user');
     return userString ? JSON.parse(userString) : null;
+  },
+  
+  // New methods for password reset flow
+  requestPasswordReset: async (email) => {
+    const response = await api.post('/auth/forgot-password/request', { email });
+    return response.data;
+  },
+  
+  verifyOtp: async (email, otp) => {
+    const response = await api.post('/auth/forgot-password/verify-otp', { email, otp });
+    return response.data;
+  },
+  
+  resetPassword: async (email, token, newPassword) => {
+    const response = await api.post('/auth/forgot-password/reset', { 
+      email, 
+      token, 
+      newPassword 
+    });
+    return response.data;
   }
 };
 

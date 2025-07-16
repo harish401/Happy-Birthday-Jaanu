@@ -10,6 +10,8 @@
 // import { Button } from '@/components/ui/button';
 // import { Input } from '@/components/ui/input';
 // import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+// import { Checkbox } from '@/components/ui/checkbox';
+// import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 // import {
 //   Table,
 //   TableBody,
@@ -20,523 +22,24 @@
 // } from '@/components/ui/table';
 // import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 // import { Label } from '@/components/ui/label';
-// import { Search, Edit, Trash2, AlertCircle, Calendar } from 'lucide-react';
+// import { Badge } from '@/components/ui/badge';
+// import { 
+//   Users, 
+//   User, 
+//   Search, 
+//   Plus, 
+//   Calendar, 
+//   Edit, 
+//   Trash2, 
+//   AlertCircle,
+//   Clock,
+//   FileText
+// } from 'lucide-react';
 // import examService from '@/lib/examService';
 // import batchService from '@/lib/batchService';
 // import departmentService from '@/lib/departmentService';
-
-// const ManageExamSchedules = () => {
-//   const { toast } = useToast();
-//   const [schedules, setSchedules] = useState([]);
-//   const [filteredSchedules, setFilteredSchedules] = useState([]);
-//   const [newSchedule, setNewSchedule] = useState({
-//     questionPaper: '',
-//     startTime: '',
-//     endTime: '',
-//     batches: [],
-//   });
-//   const [editSchedule, setEditSchedule] = useState(null);
-//   const [isLoading, setIsLoading] = useState(false);
-//   const [questionPapers, setQuestionPapers] = useState([]);
-//   const [batches, setBatches] = useState([]);
-//   const [searchTerm, setSearchTerm] = useState('');
-//   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-//   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-//   const [scheduleToDelete, setScheduleToDelete] = useState(null);
-
-//   const fetchSchedules = async () => {
-//     setIsLoading(true);
-//     try {
-//       const deptResponse = await departmentService.getAll();
-//       const allSchedules = [];
-//       for (const dept of deptResponse) {
-//         const schedules = await examService.getExamSchedulesByDepartment(dept._id);
-//         allSchedules.push(...schedules);
-//       }
-//       setSchedules(allSchedules);
-//       setFilteredSchedules(allSchedules);
-//     } catch (error) {
-//       toast({
-//         title: 'Error',
-//         description: 'Failed to fetch exam schedules',
-//         variant: 'destructive',
-//       });
-//     } finally {
-//       setIsLoading(false);
-//     }
-//   };
-
-//   const fetchQuestionPapersAndBatches = async () => {
-//     try {
-//       const deptResponse = await departmentService.getAll();
-//       const allPapers = [];
-//       for (const dept of deptResponse) {
-//         const papers = await examService.getQuestionPapersByDepartment(dept._id);
-//         allPapers.push(...papers);
-//       }
-//       setQuestionPapers(allPapers);
-//       const batchResponse = await batchService.getAll();
-//       setBatches(batchResponse);
-//     } catch (error) {
-//       toast({
-//         title: 'Error',
-//         description: 'Failed to fetch question papers or batches',
-//         variant: 'destructive',
-//       });
-//     }
-//   };
-
-//   useEffect(() => {
-//     fetchSchedules();
-//     fetchQuestionPapersAndBatches();
-//   }, []);
-
-//   useEffect(() => {
-//     if (searchTerm.trim() === '') {
-//       setFilteredSchedules(schedules);
-//     } else {
-//       const term = searchTerm.toLowerCase();
-//       const filtered = schedules.filter(schedule => {
-//         const paperTitle = schedule.questionPaper?.title?.toLowerCase() || '';
-//         const status = schedule.status?.toLowerCase() || '';
-//         const startDate = new Date(schedule.startTime).toLocaleDateString();
-        
-//         return paperTitle.includes(term) || 
-//                status.includes(term) || 
-//                startDate.includes(term);
-//       });
-//       setFilteredSchedules(filtered);
-//     }
-//   }, [searchTerm, schedules]);
-
-//   const handleCreateSchedule = async () => {
-//     if (!newSchedule.questionPaper || !newSchedule.startTime || !newSchedule.endTime || !newSchedule.batches.length) {
-//       toast({
-//         title: 'Error',
-//         description: 'Please fill all required fields',
-//         variant: 'destructive',
-//       });
-//       return;
-//     }
-//     try {
-//       const response = await examService.scheduleExam({
-//         ...newSchedule,
-//         startTime: new Date(newSchedule.startTime).toISOString(),
-//         endTime: new Date(newSchedule.endTime).toISOString(),
-//       });
-//       setSchedules([...schedules, response]);
-//       setFilteredSchedules([...filteredSchedules, response]);
-//       setNewSchedule({ questionPaper: '', startTime: '', endTime: '', batches: [] });
-//       toast({
-//         title: 'Success',
-//         description: 'Exam schedule created successfully',
-//       });
-//     } catch (error) {
-//       toast({
-//         title: 'Error',
-//         description: 'Failed to create exam schedule',
-//         variant: 'destructive',
-//       });
-//     }
-//   };
-
-//   const handleCancelSchedule = async (id) => {
-//     try {
-//       await examService.cancelExamSchedule(id);
-//       const updatedSchedules = schedules.map((s) => (s._id === id ? { ...s, status: 'cancelled' } : s));
-//       setSchedules(updatedSchedules);
-//       setFilteredSchedules(
-//         filteredSchedules.map((s) => (s._id === id ? { ...s, status: 'cancelled' } : s))
-//       );
-//       toast({
-//         title: 'Success',
-//         description: 'Exam schedule cancelled successfully',
-//       });
-//     } catch (error) {
-//       toast({
-//         title: 'Error',
-//         description: 'Failed to cancel exam schedule',
-//         variant: 'destructive',
-//       });
-//     }
-//   };
-
-//   const openEditDialog = (schedule) => {
-//     const formattedStartTime = new Date(schedule.startTime).toISOString().slice(0, 16);
-//     const formattedEndTime = new Date(schedule.endTime).toISOString().slice(0, 16);
-    
-//     setEditSchedule({
-//       ...schedule,
-//       startTime: formattedStartTime,
-//       endTime: formattedEndTime,
-//       batches: schedule.batches?.map(batch => batch._id || batch) || []
-//     });
-//     setIsEditDialogOpen(true);
-//   };
-
-//   const handleUpdateSchedule = async () => {
-//     if (!editSchedule?.questionPaper || !editSchedule?.startTime || !editSchedule?.endTime) {
-//       toast({
-//         title: 'Error',
-//         description: 'Please fill all required fields',
-//         variant: 'destructive',
-//       });
-//       return;
-//     }
-
-//     try {
-//       const data = {
-//         questionPaper: typeof editSchedule.questionPaper === 'object' 
-//           ? editSchedule.questionPaper._id 
-//           : editSchedule.questionPaper,
-//         startTime: new Date(editSchedule.startTime).toISOString(),
-//         endTime: new Date(editSchedule.endTime).toISOString(),
-//         batches: editSchedule.batches
-//       };
-
-//       const response = await examService.updateExamSchedule(editSchedule._id, data);
-      
-//       setSchedules(schedules.map(s => s._id === editSchedule._id ? response : s));
-//       setFilteredSchedules(filteredSchedules.map(s => s._id === editSchedule._id ? response : s));
-      
-//       setIsEditDialogOpen(false);
-//       toast({
-//         title: 'Success',
-//         description: 'Exam schedule updated successfully',
-//       });
-//     } catch (error) {
-//       toast({
-//         title: 'Error',
-//         description: `Failed to update exam schedule: ${error.message}`,
-//         variant: 'destructive',
-//       });
-//     }
-//   };
-
-//   const openDeleteDialog = (schedule) => {
-//     setScheduleToDelete(schedule);
-//     setIsDeleteDialogOpen(true);
-//   };
-
-//   const handleDeleteSchedule = async () => {
-//     if (!scheduleToDelete) return;
-    
-//     try {
-//       await examService.deleteExamSchedule(scheduleToDelete._id);
-      
-//       setSchedules(schedules.filter(s => s._id !== scheduleToDelete._id));
-//       setFilteredSchedules(filteredSchedules.filter(s => s._id !== scheduleToDelete._id));
-      
-//       setIsDeleteDialogOpen(false);
-//       toast({
-//         title: 'Success',
-//         description: 'Exam schedule deleted successfully',
-//       });
-//     } catch (error) {
-//       toast({
-//         title: 'Error',
-//         description: `Failed to delete exam schedule: ${error.message}`,
-//         variant: 'destructive',
-//       });
-//     }
-//   };
-
-//   const handleStatusUpdate = async () => {
-//     try {
-//       await examService.updateExamScheduleStatus();
-//       fetchSchedules(); // Refresh the schedules after updating status
-//       toast({
-//         title: 'Success',
-//         description: 'Exam schedule statuses updated successfully',
-//       });
-//     } catch (error) {
-//       toast({
-//         title: 'Error',
-//         description: 'Failed to update exam statuses',
-//         variant: 'destructive',
-//       });
-//     }
-//   };
-
-//   return (
-//     <Card className="w-full">
-//       <CardHeader>
-//         <CardTitle className="text-2xl">Manage Exam Schedules</CardTitle>
-//         <CardDescription>Create, update, and manage examination schedules</CardDescription>
-//       </CardHeader>
-//       <CardContent>
-//         <div className="mb-8 p-4 bg-slate-50 rounded-lg border">
-//           <h3 className="text-lg font-medium mb-3">Schedule New Exam</h3>
-//           <div className="grid md:grid-cols-2 gap-4">
-//             <div>
-//               <Label htmlFor="questionPaper">Question Paper</Label>
-//               <Select
-//                 onValueChange={(value) => setNewSchedule({ ...newSchedule, questionPaper: value })}
-//                 value={newSchedule.questionPaper}
-//               >
-//                 <SelectTrigger id="questionPaper" className="w-full">
-//                   <SelectValue placeholder="Select Question Paper" />
-//                 </SelectTrigger>
-//                 <SelectContent>
-//                   {questionPapers.map((paper) => (
-//                     <SelectItem key={paper._id} value={paper._id}>
-//                       {paper.title}
-//                     </SelectItem>
-//                   ))}
-//                 </SelectContent>
-//               </Select>
-//             </div>
-            
-//             <div>
-//               <Label htmlFor="batch">Batch</Label>
-//               <Select
-//                 onValueChange={(value) => setNewSchedule({ ...newSchedule, batches: [value] })}
-//                 value={newSchedule.batches[0] || ''}
-//               >
-//                 <SelectTrigger id="batch" className="w-full">
-//                   <SelectValue placeholder="Select Batch" />
-//                 </SelectTrigger>
-//                 <SelectContent>
-//                   {batches.map((batch) => (
-//                     <SelectItem key={batch._id} value={batch._id}>
-//                       {batch.year || batch.name}
-//                     </SelectItem>
-//                   ))}
-//                 </SelectContent>
-//               </Select>
-//             </div>
-            
-//             <div>
-//               <Label htmlFor="startTime">Start Time</Label>
-//               <Input
-//                 id="startTime"
-//                 type="datetime-local"
-//                 value={newSchedule.startTime}
-//                 onChange={(e) => setNewSchedule({ ...newSchedule, startTime: e.target.value })}
-//                 className="w-full"
-//               />
-//             </div>
-            
-//             <div>
-//               <Label htmlFor="endTime">End Time</Label>
-//               <Input
-//                 id="endTime"
-//                 type="datetime-local"
-//                 value={newSchedule.endTime}
-//                 onChange={(e) => setNewSchedule({ ...newSchedule, endTime: e.target.value })}
-//                 className="w-full"
-//               />
-//             </div>
-//           </div>
-//           <Button onClick={handleCreateSchedule} className="mt-4">Schedule Exam</Button>
-//         </div>
-
-//         <div className="flex justify-between items-center mb-4">
-//           <div className="relative w-full max-w-sm">
-//             <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
-//             <Input
-//               placeholder="Search schedules..."
-//               value={searchTerm}
-//               onChange={(e) => setSearchTerm(e.target.value)}
-//               className="pl-8"
-//             />
-//           </div>
-//           <div className="flex gap-2">
-//             <Button variant="outline" onClick={handleStatusUpdate} className="flex items-center gap-2">
-//               <Calendar size={16} />
-//               Update Statuses
-//             </Button>
-//           </div>
-//         </div>
-
-//         <Table>
-//           <TableHeader>
-//             <TableRow>
-//               <TableHead>Question Paper</TableHead>
-//               <TableHead>Start Time</TableHead>
-//               <TableHead>End Time</TableHead>
-//               <TableHead>Batch</TableHead>
-//               <TableHead>Status</TableHead>
-//               <TableHead className="text-right">Actions</TableHead>
-//             </TableRow>
-//           </TableHeader>
-//           <TableBody>
-//             {isLoading ? (
-//               <TableRow>
-//                 <TableCell colSpan={6} className="text-center py-8">
-//                   <div className="flex justify-center">
-//                     <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-gray-900"></div>
-//                   </div>
-//                   <div className="mt-2">Loading schedules...</div>
-//                 </TableCell>
-//               </TableRow>
-//             ) : filteredSchedules.length === 0 ? (
-//               <TableRow>
-//                 <TableCell colSpan={6} className="text-center py-8">
-//                   <AlertCircle className="mx-auto h-8 w-8 text-gray-400" />
-//                   <div className="mt-2">No exam schedules found</div>
-//                 </TableCell>
-//               </TableRow>
-//             ) : (
-//               filteredSchedules.map((schedule) => (
-//                 <TableRow key={schedule._id}>
-//                   <TableCell className="font-medium">{schedule.questionPaper?.title}</TableCell>
-//                   <TableCell>{new Date(schedule.startTime).toLocaleString()}</TableCell>
-//                   <TableCell>{new Date(schedule.endTime).toLocaleString()}</TableCell>
-//                   <TableCell>
-//                     {schedule.batches?.map(batch => 
-//                       <span key={batch._id || batch} className="mr-1 px-2 py-1 bg-slate-100 rounded text-xs">
-//                         {batch.year || batch.name || 'Batch'}
-//                       </span>
-//                     )}
-//                   </TableCell>
-//                   <TableCell>
-//                     <span className={`px-2 py-1 rounded text-xs ${
-//                       schedule.status === 'scheduled' ? 'bg-blue-100 text-blue-800' :
-//                       schedule.status === 'ongoing' ? 'bg-green-100 text-green-800' :
-//                       schedule.status === 'completed' ? 'bg-gray-100 text-gray-800' :
-//                       'bg-red-100 text-red-800'
-//                     }`}>
-//                       {schedule.status}
-//                     </span>
-//                   </TableCell>
-//                   <TableCell className="text-right">
-//                     <div className="flex justify-end gap-2">
-//                       <Button 
-//                         variant="outline" 
-//                         size="icon" 
-//                         onClick={() => openEditDialog(schedule)}
-//                         disabled={schedule.status === 'completed' || schedule.status === 'cancelled'}
-//                       >
-//                         <Edit size={16} />
-//                       </Button>
-//                       <Button 
-//                         variant="outline" 
-//                         size="icon"
-//                         onClick={() => openDeleteDialog(schedule)}
-//                       >
-//                         <Trash2 size={16} className="text-red-500" />
-//                       </Button>
-//                       <Button
-//                         variant="outline"
-//                         size="sm"
-//                         onClick={() => handleCancelSchedule(schedule._id)}
-//                         disabled={schedule.status === 'cancelled' || schedule.status === 'completed'}
-//                       >
-//                         Cancel
-//                       </Button>
-//                     </div>
-//                   </TableCell>
-//                 </TableRow>
-//               ))
-//             )}
-//           </TableBody>
-//         </Table>
-
-//         {/* Edit Schedule Dialog */}
-//         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-//           <DialogContent>
-//             <DialogHeader>
-//               <DialogTitle>Edit Exam Schedule</DialogTitle>
-//             </DialogHeader>
-//             {editSchedule && (
-//               <div className="grid gap-4 py-4">
-//                 <div>
-//                   <Label htmlFor="edit-questionPaper">Question Paper</Label>
-//                   <Select
-//                     value={typeof editSchedule.questionPaper === 'object' ? editSchedule.questionPaper._id : editSchedule.questionPaper}
-//                     onValueChange={(value) => setEditSchedule({ ...editSchedule, questionPaper: value })}
-//                   >
-//                     <SelectTrigger id="edit-questionPaper">
-//                       <SelectValue placeholder="Select Question Paper" />
-//                     </SelectTrigger>
-//                     <SelectContent>
-//                       {questionPapers.map((paper) => (
-//                         <SelectItem key={paper._id} value={paper._id}>
-//                           {paper.title}
-//                         </SelectItem>
-//                       ))}
-//                     </SelectContent>
-//                   </Select>
-//                 </div>
-                
-//                 <div>
-//                   <Label htmlFor="edit-startTime">Start Time</Label>
-//                   <Input
-//                     id="edit-startTime"
-//                     type="datetime-local"
-//                     value={editSchedule.startTime}
-//                     onChange={(e) => setEditSchedule({ ...editSchedule, startTime: e.target.value })}
-//                   />
-//                 </div>
-                
-//                 <div>
-//                   <Label htmlFor="edit-endTime">End Time</Label>
-//                   <Input
-//                     id="edit-endTime"
-//                     type="datetime-local"
-//                     value={editSchedule.endTime}
-//                     onChange={(e) => setEditSchedule({ ...editSchedule, endTime: e.target.value })}
-//                   />
-//                 </div>
-                
-//                 <div>
-//                   <Label htmlFor="edit-batch">Batch</Label>
-//                   <Select
-//                     value={Array.isArray(editSchedule.batches) && editSchedule.batches.length > 0 ? 
-//                       (typeof editSchedule.batches[0] === 'object' ? editSchedule.batches[0]._id : editSchedule.batches[0]) : ''}
-//                     onValueChange={(value) => setEditSchedule({ ...editSchedule, batches: [value] })}
-//                   >
-//                     <SelectTrigger id="edit-batch">
-//                       <SelectValue placeholder="Select Batch" />
-//                     </SelectTrigger>
-//                     <SelectContent>
-//                       {batches.map((batch) => (
-//                         <SelectItem key={batch._id} value={batch._id}>
-//                           {batch.year || batch.name}
-//                         </SelectItem>
-//                       ))}
-//                     </SelectContent>
-//                   </Select>
-//                 </div>
-//               </div>
-//             )}
-//             <DialogFooter>
-//               <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
-//               <Button onClick={handleUpdateSchedule}>Save Changes</Button>
-//             </DialogFooter>
-//           </DialogContent>
-//         </Dialog>
-
-//         {/* Delete Confirmation Dialog */}
-//         <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-//           <DialogContent>
-//             <DialogHeader>
-//               <DialogTitle>Confirm Deletion</DialogTitle>
-//             </DialogHeader>
-//             <div className="py-4">
-//               <p>Are you sure you want to delete this exam schedule?</p>
-//               {scheduleToDelete && (
-//                 <div className="mt-2 p-3 bg-slate-50 rounded">
-//                   <p><strong>Question Paper:</strong> {scheduleToDelete.questionPaper?.title}</p>
-//                   <p><strong>Start Time:</strong> {new Date(scheduleToDelete.startTime).toLocaleString()}</p>
-//                   <p><strong>Status:</strong> {scheduleToDelete.status}</p>
-//                 </div>
-//               )}
-//               <p className="mt-2 text-red-500 text-sm">This action cannot be undone.</p>
-//             </div>
-//             <DialogFooter>
-//               <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>Cancel</Button>
-//               <Button variant="destructive" onClick={handleDeleteSchedule}>Delete</Button>
-//             </DialogFooter>
-//           </DialogContent>
-//         </Dialog>
-//       </CardContent>
-//     </Card>
-//   );
-// };
-
-// export default ManageExamSchedules;
+// import studentService from '@/lib/studentService';
+// import { Group } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { useToast } from '@/components/ui/use-toast';
 import {
@@ -572,7 +75,8 @@ import {
   Trash2, 
   AlertCircle,
   Clock,
-  FileText
+  FileText,
+  Building
 } from 'lucide-react';
 import examService from '@/lib/examService';
 import batchService from '@/lib/batchService';
@@ -585,6 +89,7 @@ const ManageExamSchedules = () => {
   const [schedules, setSchedules] = useState([]);
   const [filteredSchedules, setFilteredSchedules] = useState([]);
   const [newSchedule, setNewSchedule] = useState({
+    department: '',
     questionPaper: '',
     startTime: '',
     endTime: '',
@@ -595,7 +100,9 @@ const ManageExamSchedules = () => {
   const [editSchedule, setEditSchedule] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [questionPapers, setQuestionPapers] = useState([]);
+  const [filteredQuestionPapers, setFilteredQuestionPapers] = useState([]);
   const [batches, setBatches] = useState([]);
+  const [filteredBatches, setFilteredBatches] = useState([]);
   const [students, setStudents] = useState([]);
   const [selectedBatchStudents, setSelectedBatchStudents] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -607,6 +114,8 @@ const ManageExamSchedules = () => {
   const [scheduleRowsPerPage, setScheduleRowsPerPage] = useState(10);
   const [studentPage, setStudentPage] = useState(1);
   const [studentRowsPerPage, setStudentRowsPerPage] = useState(5);
+  const [departments, setDepartments] = useState([]);
+
   const fetchSchedules = async () => {
     setIsLoading(true);
     try {
@@ -631,15 +140,27 @@ const ManageExamSchedules = () => {
 
   const fetchQuestionPapersAndBatches = async () => {
     try {
+      // Fetch all question papers and batches but don't filter yet
       const deptResponse = await departmentService.getAll();
       const allPapers = [];
       for (const dept of deptResponse) {
         const papers = await examService.getQuestionPapersByDepartment(dept._id);
-        allPapers.push(...papers);
+        // Add department info to each paper for easier filtering
+        allPapers.push(...papers.map(paper => ({
+          ...paper,
+          departmentId: dept._id,
+          departmentName: dept.name
+        })));
       }
       setQuestionPapers(allPapers);
+      
       const batchResponse = await batchService.getAll();
-      setBatches(batchResponse);
+      // Add department info to each batch
+      const batchesWithDept = batchResponse.map(batch => ({
+        ...batch,
+        departmentId: batch.department?._id || batch.department
+      }));
+      setBatches(batchesWithDept);
     } catch (error) {
       toast({
         title: 'Error',
@@ -656,7 +177,8 @@ const ManageExamSchedules = () => {
         const batchStudents = await studentService.getByBatch(batch._id);
         allStudents.push(...batchStudents.map(student => ({
           ...student,
-          batchName: batch.year || batch.name
+          batchName: batch.year || batch.name,
+          departmentId: batch.departmentId
         })));
       }
       setStudents(allStudents);
@@ -672,7 +194,6 @@ const ManageExamSchedules = () => {
   const fetchStudentsByBatch = async (batchId) => {
     try {
       const batchStudents = await studentService.getByBatch(batchId);
-      console.log('Fetched students for batch:', batchId, batchStudents);
       setSelectedBatchStudents(batchStudents);
     } catch (error) {
       toast({
@@ -683,9 +204,23 @@ const ManageExamSchedules = () => {
     }
   };
 
+  const fetchDepartments = async () => {
+    try {
+      const departments = await departmentService.getAll();
+      setDepartments(departments);
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to fetch departments',
+        variant: 'destructive',
+      });
+    }
+  };
+
   useEffect(() => {
     fetchSchedules();
     fetchQuestionPapersAndBatches();
+    fetchDepartments();
   }, []);
 
   useEffect(() => {
@@ -693,6 +228,24 @@ const ManageExamSchedules = () => {
       fetchAllStudents();
     }
   }, [batches]);
+
+  // Filter question papers and batches when department changes
+  useEffect(() => {
+    if (newSchedule.department) {
+      const filteredPapers = questionPapers.filter(
+        paper => paper.departmentId === newSchedule.department
+      );
+      setFilteredQuestionPapers(filteredPapers);
+      
+      const filteredBatches = batches.filter(
+        batch => batch.departmentId === newSchedule.department
+      );
+      setFilteredBatches(filteredBatches);
+    } else {
+      setFilteredQuestionPapers([]);
+      setFilteredBatches([]);
+    }
+  }, [newSchedule.department, questionPapers, batches]);
 
   useEffect(() => {
     if (searchTerm.trim() === '') {
@@ -713,6 +266,16 @@ const ManageExamSchedules = () => {
       setFilteredSchedules(filtered);
     }
   }, [searchTerm, schedules]);
+
+  const handleDepartmentChange = (departmentId) => {
+    setNewSchedule({
+      ...newSchedule,
+      department: departmentId,
+      questionPaper: '', // Reset question paper when department changes
+      batches: [], // Reset batches when department changes
+    });
+    setSelectedBatchStudents([]);
+  };
 
   const handleSchedulingTypeChange = (type) => {
     setNewSchedule({
@@ -761,14 +324,41 @@ const ManageExamSchedules = () => {
     );
   };
 
-  const handleCreateSchedule = async () => {
-    if (!newSchedule.questionPaper || !newSchedule.startTime || !newSchedule.endTime) {
+  const validateScheduleForm = () => {
+    if (!newSchedule.department) {
       toast({
         title: 'Error',
-        description: 'Please fill all required fields',
+        description: 'Please select a department',
         variant: 'destructive',
       });
-      return;
+      return false;
+    }
+    
+    if (!newSchedule.questionPaper) {
+      toast({
+        title: 'Error',
+        description: 'Please select a question paper',
+        variant: 'destructive',
+      });
+      return false;
+    }
+    
+    if (!newSchedule.startTime || !newSchedule.endTime) {
+      toast({
+        title: 'Error',
+        description: 'Please set both start and end times',
+        variant: 'destructive',
+      });
+      return false;
+    }
+    
+    if (new Date(newSchedule.startTime) >= new Date(newSchedule.endTime)) {
+      toast({
+        title: 'Error',
+        description: 'End time must be after start time',
+        variant: 'destructive',
+      });
+      return false;
     }
 
     if (newSchedule.schedulingType === 'batch' && newSchedule.batches.length === 0) {
@@ -777,7 +367,7 @@ const ManageExamSchedules = () => {
         description: 'Please select at least one batch',
         variant: 'destructive',
       });
-      return;
+      return false;
     }
 
     if (newSchedule.schedulingType === 'specific' && newSchedule.specificStudents.length === 0) {
@@ -786,18 +376,29 @@ const ManageExamSchedules = () => {
         description: 'Please select at least one student',
         variant: 'destructive',
       });
-      return;
+      return false;
     }
+    
+    return true;
+  };
+
+  const handleCreateSchedule = async () => {
+    if (!validateScheduleForm()) return;
 
     try {
+      setIsLoading(true);
       const response = await examService.scheduleExam({
         ...newSchedule,
         startTime: new Date(newSchedule.startTime).toISOString(),
         endTime: new Date(newSchedule.endTime).toISOString(),
       });
+      
       setSchedules([...schedules, response]);
       setFilteredSchedules([...filteredSchedules, response]);
+      
+      // Reset form
       setNewSchedule({ 
+        department: '',
         questionPaper: '', 
         startTime: '', 
         endTime: '', 
@@ -806,6 +407,7 @@ const ManageExamSchedules = () => {
         specificStudents: []
       });
       setSelectedBatchStudents([]);
+      
       toast({
         title: 'Success',
         description: 'Exam schedule created successfully',
@@ -816,6 +418,8 @@ const ManageExamSchedules = () => {
         description: `Failed to create exam schedule: ${error.message}`,
         variant: 'destructive',
       });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -844,28 +448,97 @@ const ManageExamSchedules = () => {
     const formattedStartTime = new Date(schedule.startTime).toISOString().slice(0, 16);
     const formattedEndTime = new Date(schedule.endTime).toISOString().slice(0, 16);
     
+    const departmentId = schedule.department?._id || schedule.department;
+    
     setEditSchedule({
       ...schedule,
+      department: departmentId,
       startTime: formattedStartTime,
       endTime: formattedEndTime,
       batches: schedule.batches?.map(batch => batch._id || batch) || [],
       specificStudents: schedule.specificStudents?.map(student => student._id || student) || []
     });
+    
+    // Filter question papers and batches for the selected department
+    if (departmentId) {
+      const filteredPapers = questionPapers.filter(paper => paper.departmentId === departmentId);
+      setFilteredQuestionPapers(filteredPapers);
+      
+      const filteredBatches = batches.filter(batch => batch.departmentId === departmentId);
+      setFilteredBatches(filteredBatches);
+    }
+    
     setIsEditDialogOpen(true);
   };
 
   const handleUpdateSchedule = async () => {
-    if (!editSchedule?.questionPaper || !editSchedule?.startTime || !editSchedule?.endTime) {
+    if (!editSchedule?.department) {
       toast({
         title: 'Error',
-        description: 'Please fill all required fields',
+        description: 'Please select a department',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    if (!editSchedule?.questionPaper) {
+      toast({
+        title: 'Error',
+        description: 'Please select a question paper',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    if (!editSchedule?.questionPaper) {
+      toast({
+        title: 'Error',
+        description: 'Please select a question paper',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    if (!editSchedule?.startTime || !editSchedule?.endTime) {
+      toast({
+        title: 'Error',
+        description: 'Please set both start and end times',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    if (new Date(editSchedule.startTime) >= new Date(editSchedule.endTime)) {
+      toast({
+        title: 'Error',
+        description: 'End time must be after start time',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (editSchedule.schedulingType === 'batch' && (!editSchedule.batches || editSchedule.batches.length === 0)) {
+      toast({
+        title: 'Error',
+        description: 'Please select at least one batch',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (editSchedule.schedulingType === 'specific' && (!editSchedule.specificStudents || editSchedule.specificStudents.length === 0)) {
+      toast({
+        title: 'Error',
+        description: 'Please select at least one student',
         variant: 'destructive',
       });
       return;
     }
 
     try {
+      setIsLoading(true);
       const data = {
+        department: editSchedule.department,
         questionPaper: typeof editSchedule.questionPaper === 'object' 
           ? editSchedule.questionPaper._id 
           : editSchedule.questionPaper,
@@ -892,6 +565,8 @@ const ManageExamSchedules = () => {
         description: `Failed to update exam schedule: ${error.message}`,
         variant: 'destructive',
       });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -904,6 +579,7 @@ const ManageExamSchedules = () => {
     if (!scheduleToDelete) return;
     
     try {
+      setIsLoading(true);
       await examService.deleteExamSchedule(scheduleToDelete._id);
       
       setSchedules(schedules.filter(s => s._id !== scheduleToDelete._id));
@@ -920,11 +596,14 @@ const ManageExamSchedules = () => {
         description: `Failed to delete exam schedule: ${error.message}`,
         variant: 'destructive',
       });
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const handleStatusUpdate = async () => {
     try {
+      setIsLoading(true);
       await examService.updateExamScheduleStatus();
       fetchSchedules();
       toast({
@@ -937,6 +616,8 @@ const ManageExamSchedules = () => {
         description: 'Failed to update exam statuses',
         variant: 'destructive',
       });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -968,9 +649,14 @@ const ManageExamSchedules = () => {
       );
     }
   };
+
+  // Calculate total pages for pagination
+  const totalSchedulePages = Math.ceil(filteredSchedules.length / scheduleRowsPerPage);
+  const totalStudentPages = Math.ceil(getFilteredStudents().length / studentRowsPerPage);
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50/30 p-6">
-      <Card className="w-full max-w-7xl mx-auto shadow-xl border-0 bg-white/80 backdrop-blur-sm">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50/30 p-4 md:p-8">
+      <div className="w-full max-w-7xl mx-auto bg-white/80 backdrop-blur-sm rounded-xl shadow-md overflow-hidden">
         <CardHeader className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-t-lg">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-white/20 rounded-lg">
@@ -985,7 +671,7 @@ const ManageExamSchedules = () => {
           </div>
         </CardHeader>
         
-        <CardContent className="p-8">
+        <CardContent className="p-6 md:p-8">
           {/* Schedule New Exam Section */}
           <div className="mb-10 p-6 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-100/50 shadow-sm">
             <div className="flex items-center gap-3 mb-6">
@@ -1001,7 +687,7 @@ const ManageExamSchedules = () => {
               <RadioGroup
                 value={newSchedule?.schedulingType}
                 onValueChange={handleSchedulingTypeChange}
-                className="flex gap-8"
+                className="flex flex-col sm:flex-row gap-4 sm:gap-8"
               >
                 <div className="flex items-center space-x-3 p-4 rounded-lg border border-gray-200 hover:border-blue-300 hover:bg-blue-50/50 transition-all">
                   <RadioGroupItem value="batch" id="batch" className="border-2" />
@@ -1020,85 +706,116 @@ const ManageExamSchedules = () => {
               </RadioGroup>
             </div>
 
-            <div className="grid lg:grid-cols-2 gap-6">
+            <div className="grid md:grid-cols-2 gap-6">
+              {/* Department Selection - Added as first step */}
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="department" className="text-sm font-medium text-gray-700 flex items-center gap-2">
+                  <Building size={16} className="text-blue-600" />
+                  Department <span className="text-red-500">*</span>
+                </Label>
+                <Select
+                  onValueChange={handleDepartmentChange}
+                  value={newSchedule?.department || ''}
+                >
+                  <SelectTrigger id="department" className="h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                    <SelectValue placeholder="Select Department First" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {departments.map((dept) => (
+                      <SelectItem key={dept._id} value={dept._id}>
+                        {dept.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="space-y-2">
                 <Label htmlFor="questionPaper" className="text-sm font-medium text-gray-700 flex items-center gap-2">
                   <FileText size={16} className="text-blue-600" />
-                  Question Paper
+                  Question Paper <span className="text-red-500">*</span>
                 </Label>
                 <Select
                   onValueChange={(value) => setNewSchedule({ ...newSchedule, questionPaper: value })}
                   value={newSchedule?.questionPaper || ''}
+                  disabled={!newSchedule.department}
                 >
                   <SelectTrigger id="questionPaper" className="h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500">
-                    <SelectValue placeholder="Select Question Paper" />
+                    <SelectValue placeholder={newSchedule.department ? "Select Question Paper" : "Select Department First"} />
                   </SelectTrigger>
                   <SelectContent>
-                  {questionPapers.map((paper) => (
-                    <SelectItem key={paper._id} value={paper._id}>
-                      {paper.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
+                    {filteredQuestionPapers.length > 0 ? (
+                      filteredQuestionPapers.map((paper) => (
+                        <SelectItem key={paper._id} value={paper._id}>
+                          {paper.title}
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <SelectItem value="none" disabled>
+                        No question papers available
+                      </SelectItem>
+                    )}
+                  </SelectContent>
                 </Select>
               </div>
-              {newSchedule?.schedulingType === 'batch' && (
+              
+              {newSchedule.schedulingType === 'batch' && (
                 <div className="space-y-2">
-                  <Label htmlFor="batchForStudents" className="text-sm font-medium text-gray-700 flex items-center gap-2">
+                  <Label htmlFor="batch" className="text-sm font-medium text-gray-700 flex items-center gap-2">
                     <Users size={16} className="text-blue-600" />
-                    Select Batch 
+                    Batch <span className="text-red-500">*</span>
                   </Label>
-                  <Select onValueChange={(value) => handleBatchSelection(value, false)}>
-                    <SelectTrigger id="batchForStudents" className="h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500">
-                      <SelectValue placeholder="Select Batch to view students" />
+                  <Select
+                    onValueChange={(value) => handleBatchSelection(value)}
+                    value={newSchedule.batches[0] || ''}
+                    disabled={!newSchedule.department}
+                  >
+                    <SelectTrigger id="batch" className="h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                      <SelectValue placeholder={newSchedule.department ? "Select Batch" : "Select Department First"} />
                     </SelectTrigger>
                     <SelectContent>
-                    {batches.map((batch) => (
-                      <SelectItem key={batch._id} value={batch._id}>
-                        {batch.year + ' - ' + batch?.department?.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
+                      {filteredBatches.length > 0 ? (
+                        filteredBatches.map((batch) => (
+                          <SelectItem key={batch._id} value={batch._id}>
+                            {batch.year + (batch.department?.name ? ` - ${batch.department.name}` : '')}
+                          </SelectItem>
+                        ))
+                      ) : (
+                        <SelectItem value="none" disabled>
+                          No batches available
+                        </SelectItem>
+                      )}
+                    </SelectContent>
                   </Select>
                 </div>
               )}
-              {newSchedule.schedulingType === 'batch' && (
-              <div>
-                <Label htmlFor="batch">Batch</Label>
-                <Select
-                  onValueChange={(value) => handleBatchSelection(value)}
-                  value={newSchedule.batches[0] || ''}
-                >
-                  <SelectTrigger id="batch" className="w-full">
-                    <SelectValue placeholder="Select Batch" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {batches.map((batch) => (
-                      <SelectItem key={batch._id} value={batch._id}>
-                        {batch.year + ' - ' + batch.department?.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-              {newSchedule?.schedulingType === 'specific' && (
+              
+              {newSchedule.schedulingType === 'specific' && (
                 <div className="space-y-2">
                   <Label htmlFor="batchForStudents" className="text-sm font-medium text-gray-700 flex items-center gap-2">
                     <Users size={16} className="text-blue-600" />
                     Select Batch (to view students)
                   </Label>
-                  <Select onValueChange={(value) => handleBatchSelection(value, false)}>
+                  <Select 
+                    onValueChange={(value) => handleBatchSelection(value, false)}
+                    disabled={!newSchedule.department}
+                  >
                     <SelectTrigger id="batchForStudents" className="h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500">
-                      <SelectValue placeholder="Select Batch to view students" />
+                      <SelectValue placeholder={newSchedule.department ? "Select Batch to view students" : "Select Department First"} />
                     </SelectTrigger>
                     <SelectContent>
-                    {batches.map((batch) => (
-                      <SelectItem key={batch._id} value={batch._id}>
-                        {batch.year + ' - ' + batch?.department?.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
+                      {filteredBatches.length > 0 ? (
+                        filteredBatches.map((batch) => (
+                          <SelectItem key={batch._id} value={batch._id}>
+                            {batch.year + (batch.department?.name ? ` - ${batch.department.name}` : '')}
+                          </SelectItem>
+                        ))
+                      ) : (
+                        <SelectItem value="none" disabled>
+                          No batches available
+                        </SelectItem>
+                      )}
+                    </SelectContent>
                   </Select>
                 </div>
               )}
@@ -1106,7 +823,7 @@ const ManageExamSchedules = () => {
               <div className="space-y-2">
                 <Label htmlFor="startTime" className="text-sm font-medium text-gray-700 flex items-center gap-2">
                   <Clock size={16} className="text-green-600" />
-                  Start Time
+                  Start Time <span className="text-red-500">*</span>
                 </Label>
                 <Input
                   id="startTime"
@@ -1120,7 +837,7 @@ const ManageExamSchedules = () => {
               <div className="space-y-2">
                 <Label htmlFor="endTime" className="text-sm font-medium text-gray-700 flex items-center gap-2">
                   <Clock size={16} className="text-red-600" />
-                  End Time
+                  End Time <span className="text-red-500">*</span>
                 </Label>
                 <Input
                   id="endTime"
@@ -1135,10 +852,10 @@ const ManageExamSchedules = () => {
             {/* Student Selection for Specific Scheduling */}
             {newSchedule?.schedulingType === 'specific' && selectedBatchStudents?.length > 0 && (
               <div className="mt-8 p-6 bg-white rounded-xl border border-gray-200 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
                   <Label className="text-lg font-semibold text-gray-800 flex items-center gap-2">
                     <User size={18} className="text-blue-600" />
-                    Select Students
+                    Select Students <span className="text-red-500">*</span>
                   </Label>
                   <div className="flex items-center gap-3 p-2 bg-gray-50 rounded-lg">
                     <Checkbox
@@ -1181,7 +898,7 @@ const ManageExamSchedules = () => {
                           />
                           <Label htmlFor={student._id} className="flex-1 cursor-pointer">
                             <div className="font-medium text-sm text-gray-800">{student.name}</div>
-                            <div className="text-xs text-gray-500">{student.studentId} • {student.email}</div>
+                            <div className="text-xs text-gray-500">{student.studentId || student.email}</div>
                           </Label>
                         </div>
                       ))}
@@ -1189,7 +906,7 @@ const ManageExamSchedules = () => {
                 </div>
 
                 {/* Student Pagination Controls */}
-                <div className="flex items-center justify-between mt-4 p-3 bg-gray-50 rounded-lg">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-4 p-3 bg-gray-50 rounded-lg">
                   <div className="flex items-center gap-3">
                     <Label className="text-sm font-medium text-gray-600">Rows per page:</Label>
                     <Select
@@ -1222,13 +939,15 @@ const ManageExamSchedules = () => {
                       Previous
                     </Button>
                     {Array.from(
-                      { length: Math.ceil(getFilteredStudents().length / studentRowsPerPage) },
-                      (_, i) => i + 1
+                      { length: Math.min(5, totalStudentPages) },
+                      (_, i) => {
+                        const pageToShow = studentPage > 3 
+                          ? studentPage - 3 + i + (5 - Math.min(totalStudentPages - studentPage + 3, 5))
+                          : i + 1;
+                        return pageToShow <= totalStudentPages ? pageToShow : null;
+                      }
                     )
-                      .slice(
-                        Math.max(0, studentPage - 3),
-                        Math.min(studentPage + 2, Math.ceil(getFilteredStudents().length / studentRowsPerPage))
-                      )
+                      .filter(Boolean)
                       .map((page) => (
                         <Button
                           key={page}
@@ -1243,12 +962,8 @@ const ManageExamSchedules = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() =>
-                        setStudentPage((prev) =>
-                          Math.min(prev + 1, Math.ceil(getFilteredStudents().length / studentRowsPerPage))
-                        )
-                      }
-                      disabled={studentPage === Math.ceil(getFilteredStudents().length / studentRowsPerPage)}
+                      onClick={() => setStudentPage((prev) => Math.min(prev + 1, totalStudentPages))}
+                      disabled={studentPage === totalStudentPages || totalStudentPages === 0}
                       className="h-9"
                     >
                       Next
@@ -1258,141 +973,160 @@ const ManageExamSchedules = () => {
               </div>
             )}
 
-            <Button 
-              onClick={handleCreateSchedule} 
-              className="mt-6 h-12 px-8 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 font-semibold shadow-lg"
-            >
-              <Plus size={18} className="mr-2" />
-              Schedule Exam
-            </Button>
+            <div className="mt-6 flex justify-center md:justify-start">
+              <Button 
+                onClick={handleCreateSchedule} 
+                className="h-12 px-8 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 font-semibold shadow-lg"
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <div className="animate-spin mr-2 h-4 w-4 border-2 border-white border-t-transparent rounded-full"></div>
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    <Plus size={18} className="mr-2" />
+                    Schedule Exam
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
 
           {/* Existing Schedules Section */}
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 p-4 bg-gray-50 rounded-lg">
-              <div className="relative flex-1 max-w-md">
+              <div className="relative flex-1 max-w-md w-full">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
                 <Input
                   placeholder="Search schedules..."
                   value={searchTerm || ''}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                  className="pl-10 h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500 w-full"
                 />
               </div>
               <Button 
                 variant="outline" 
                 onClick={handleStatusUpdate} 
                 className="h-11 px-6 border-blue-200 text-blue-700 hover:bg-blue-50 font-medium"
+                disabled={isLoading}
               >
-                <Calendar size={16} className="mr-2" />
+                {isLoading ? (
+                  <div className="animate-spin h-4 w-4 border-2 border-blue-700 border-t-transparent rounded-full"></div>
+                ) : (
+                  <Calendar size={16} className="mr-2" />
+                )}
                 Update Statuses
               </Button>
             </div>
 
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-  <table className="w-full">
-    <thead>
-      <tr className="bg-gradient-to-r from-gray-50 to-gray-100 hover:from-gray-100 hover:to-gray-150">
-        <th className="font-semibold text-gray-700 py-4 px-6 text-left">Question Paper</th>
-        <th className="font-semibold text-gray-700 py-4 px-6 text-left">Type</th>
-        <th className="font-semibold text-gray-700 py-4 px-6 text-left">Target Audience</th>
-        <th className="font-semibold text-gray-700 py-4 px-6 text-left">Start Time</th>
-        <th className="font-semibold text-gray-700 py-4 px-6 text-left">End Time</th>
-        <th className="font-semibold text-gray-700 py-4 px-6 text-left">Status</th>
-        <th className="text-right font-semibold text-gray-700 py-4 px-6">Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      {isLoading ? (
-        <tr>
-          <td colSpan={7} className="text-center py-12 px-6">
-            <div className="flex flex-col items-center gap-3">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-              <div className="text-gray-600 font-medium">Loading schedules...</div>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="bg-gradient-to-r from-gray-50 to-gray-100">
+                      <th className="font-semibold text-gray-700 py-4 px-6 text-left">Question Paper</th>
+                      <th className="font-semibold text-gray-700 py-4 px-6 text-left">Type</th>
+                      <th className="font-semibold text-gray-700 py-4 px-6 text-left">Target Audience</th>
+                      <th className="font-semibold text-gray-700 py-4 px-6 text-left">Start Time</th>
+                      <th className="font-semibold text-gray-700 py-4 px-6 text-left">End Time</th>
+                      <th className="font-semibold text-gray-700 py-4 px-6 text-left">Status</th>
+                      <th className="text-right font-semibold text-gray-700 py-4 px-6">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {isLoading ? (
+                      <tr>
+                        <td colSpan={7} className="text-center py-12 px-6">
+                          <div className="flex flex-col items-center gap-3">
+                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                            <div className="text-gray-600 font-medium">Loading schedules...</div>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : filteredSchedules.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="text-center py-12 px-6">
+                          <div className="flex flex-col items-center gap-3">
+                            <AlertCircle className="h-12 w-12 text-gray-400" />
+                            <div className="text-gray-600 font-medium">No exam schedules found</div>
+                            <div className="text-sm text-gray-500">Create your first exam schedule above</div>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredSchedules
+                        .slice((schedulePage - 1) * scheduleRowsPerPage, schedulePage * scheduleRowsPerPage)
+                        .map((schedule) => (
+                          <tr key={schedule._id} className="border-t border-gray-100 hover:bg-gray-50">
+                            <td className="py-4 px-6 font-medium">{schedule.questionPaper?.title}</td>
+                            <td className="py-4 px-6">
+                              <Badge variant="outline" className="flex items-center gap-1 w-fit">
+                                {renderSchedulingTypeIcon(schedule.schedulingType)}
+                                {schedule.schedulingType === 'batch' ? 'Batch' : 'Specific'}
+                              </Badge>
+                            </td>
+                            <td className="py-4 px-6">
+                              <div className="flex flex-wrap gap-1">
+                                {renderTargetAudience(schedule)}
+                              </div>
+                            </td>
+                            <td className="py-4 px-6">{new Date(schedule.startTime).toLocaleString()}</td>
+                            <td className="py-4 px-6">{new Date(schedule.endTime).toLocaleString()}</td>
+                            <td className="py-4 px-6">
+                              <Badge
+                                className={
+                                  schedule.status === 'scheduled'
+                                    ? 'bg-blue-100 text-blue-800 hover:bg-blue-100'
+                                    : schedule.status === 'ongoing'
+                                    ? 'bg-green-100 text-green-800 hover:bg-green-100'
+                                    : schedule.status === 'completed'
+                                    ? 'bg-gray-100 text-gray-800 hover:bg-gray-100'
+                                    : 'bg-red-100 text-red-800 hover:bg-red-100'
+                                }
+                              >
+                                {schedule.status}
+                              </Badge>
+                            </td>
+                            <td className="py-4 px-6 text-right">
+                              <div className="flex justify-end gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="icon"
+                                  onClick={() => openEditDialog(schedule)}
+                                  disabled={['completed', 'cancelled'].includes(schedule.status) || isLoading}
+                                >
+                                  <Edit size={16} />
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="icon"
+                                  onClick={() => openDeleteDialog(schedule)}
+                                  disabled={isLoading}
+                                >
+                                  <Trash2 size={16} className="text-red-500" />
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleCancelSchedule(schedule._id)}
+                                  disabled={['completed', 'cancelled'].includes(schedule.status) || isLoading}
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </td>
-        </tr>
-      ) : filteredSchedules.length === 0 ? (
-        <tr>
-          <td colSpan={7} className="text-center py-12 px-6">
-            <div className="flex flex-col items-center gap-3">
-              <AlertCircle className="h-12 w-12 text-gray-400" />
-              <div className="text-gray-600 font-medium">No exam schedules found</div>
-              <div className="text-sm text-gray-500">Create your first exam schedule above</div>
-            </div>
-          </td>
-        </tr>
-      ) : (
-        filteredSchedules
-          .slice((schedulePage - 1) * scheduleRowsPerPage, schedulePage * scheduleRowsPerPage)
-          .map((schedule) => (
-            <TableRow key={schedule._id}>
-              <TableCell className="font-medium">{schedule.questionPaper?.title}</TableCell>
-              <TableCell>
-                <Badge variant="outline" className="flex items-center gap-1 w-fit">
-                  {renderSchedulingTypeIcon(schedule.schedulingType)}
-                  {schedule.schedulingType === 'batch' ? 'Batch' : 'Specific'}
-                </Badge>
-              </TableCell>
-              <TableCell>
-                <div className="flex flex-wrap gap-1">
-                  {renderTargetAudience(schedule)}
-                </div>
-              </TableCell>
-              <TableCell>{new Date(schedule.startTime).toLocaleString()}</TableCell>
-              <TableCell>{new Date(schedule.endTime).toLocaleString()}</TableCell>
-              <TableCell>
-                <Badge
-                  className={
-                    schedule.status === 'scheduled'
-                      ? 'bg-blue-100 text-blue-800 hover:bg-blue-100'
-                      : schedule.status === 'ongoing'
-                      ? 'bg-green-100 text-green-800 hover:bg-green-100'
-                      : schedule.status === 'completed'
-                      ? 'bg-gray-100 text-gray-800 hover:bg-gray-100'
-                      : 'bg-red-100 text-red-800 hover:bg-red-100'
-                  }
-                >
-                  {schedule.status}
-                </Badge>
-              </TableCell>
-              <TableCell className="text-right">
-                <div className="flex justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => openEditDialog(schedule)}
-                    disabled={['completed', 'cancelled'].includes(schedule.status)}
-                  >
-                    <Edit size={16} />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => openDeleteDialog(schedule)}
-                  >
-                    <Trash2 size={16} className="text-red-500" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleCancelSchedule(schedule._id)}
-                    disabled={['completed', 'cancelled'].includes(schedule.status)}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          ))
-      )}
-    </tbody>
-  </table>
-</div>
-
 
             {/* Schedule Pagination Controls */}
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 bg-gray-50 rounded-lg">
               <div className="flex items-center gap-3">
                 <Label className="text-sm font-medium text-gray-600">Rows per page:</Label>
                 <Select
@@ -1424,11 +1158,32 @@ const ManageExamSchedules = () => {
                 >
                   Previous
                 </Button>
-                {/* Your existing pagination logic would go here */}
+                {Array.from(
+                  { length: Math.min(5, totalSchedulePages) },
+                  (_, i) => {
+                    const pageToShow = schedulePage > 3 
+                      ? schedulePage - 3 + i + (5 - Math.min(totalSchedulePages - schedulePage + 3, 5))
+                      : i + 1;
+                    return pageToShow <= totalSchedulePages ? pageToShow : null;
+                  }
+                )
+                  .filter(Boolean)
+                  .map((page) => (
+                    <Button
+                      key={page}
+                      variant={page === schedulePage ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setSchedulePage(page)}
+                      className="h-9 w-9"
+                    >
+                      {page}
+                    </Button>
+                  ))}
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setSchedulePage((prev) => prev + 1)}
+                  onClick={() => setSchedulePage((prev) => Math.min(prev + 1, totalSchedulePages))}
+                  disabled={schedulePage === totalSchedulePages || totalSchedulePages === 0}
                   className="h-9"
                 >
                   Next
@@ -1448,224 +1203,267 @@ const ManageExamSchedules = () => {
               </DialogHeader>
               {editSchedule && (
                 <div className="grid gap-6 py-6">
-                        <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Edit Exam Schedule</DialogTitle>
-            </DialogHeader>
-            {editSchedule && (
-              <div className="grid gap-4 py-4 max-h-[70vh] overflow-y-auto">
-                <div>
-                  <Label htmlFor="edit-questionPaper">Question Paper</Label>
-                  <Select
-                    value={typeof editSchedule.questionPaper === 'object' ? editSchedule.questionPaper._id : editSchedule.questionPaper}
-                    onValueChange={(value) => setEditSchedule({ ...editSchedule, questionPaper: value })}
-                  >
-                    <SelectTrigger id="edit-questionPaper">
-                      <SelectValue placeholder="Select Question Paper" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {questionPapers.map((paper) => (
-                        <SelectItem key={paper._id} value={paper._id}>
-                          {paper.title}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                
-                <div>
-                  <Label htmlFor="edit-startTime">Start Time</Label>
-                  <Input
-                    id="edit-startTime"
-                    type="datetime-local"
-                    value={editSchedule.startTime}
-                    onChange={(e) => setEditSchedule({ ...editSchedule, startTime: e.target.value })}
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="edit-endTime">End Time</Label>
-                  <Input
-                    id="edit-endTime"
-                    type="datetime-local"
-                    value={editSchedule.endTime}
-                    onChange={(e) => setEditSchedule({ ...editSchedule, endTime: e.target.value })}
-                  />
-                </div>
-                
-                <div>
-                  <Label className="text-base font-medium">Scheduling Type</Label>
-                  <RadioGroup
-                    value={editSchedule.schedulingType}
-                    onValueChange={(value) => setEditSchedule({ 
-                      ...editSchedule, 
-                      schedulingType: value,
-                      batches: value === 'batch' ? editSchedule.batches : [],
-                      specificStudents: value === 'specific' ? editSchedule.specificStudents : []
-                    })}
-                    className="flex gap-6 mt-2"
-                  >
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="batch" id="edit-batch" />
-                      <Label htmlFor="edit-batch" className="flex items-center gap-2 cursor-pointer">
-                        <Users size={16} />
-                        Batch-based
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="specific" id="edit-specific" />
-                      <Label htmlFor="edit-specific" className="flex items-center gap-2 cursor-pointer">
-                        <User size={16} />
-                        Specific Students
-                      </Label>
-                    </div>
-                  </RadioGroup>
-                </div>
-
-                {editSchedule.schedulingType === 'batch' && (
+                  {/* Department Selection in Edit Dialog */}
                   <div>
-                    <Label htmlFor="edit-batch-select">Batch</Label>
+                    <Label htmlFor="edit-department" className="text-sm font-medium flex items-center gap-2">
+                      <Building size={16} className="text-blue-600" />
+                      Department <span className="text-red-500">*</span>
+                    </Label>
                     <Select
-                      value={Array.isArray(editSchedule.batches) && editSchedule.batches.length > 0 ? 
-                        (typeof editSchedule.batches[0] === 'object' ? editSchedule.batches[0]._id : editSchedule.batches[0]) : ''}
-                      onValueChange={(value) => setEditSchedule({ ...editSchedule, batches: [value] })}
+                      value={editSchedule.department || ''}
+                      onValueChange={(value) => {
+                        // Update department and filter question papers and batches
+                        setEditSchedule({ 
+                          ...editSchedule, 
+                          department: value,
+                          questionPaper: '', // Reset when department changes
+                          batches: [] // Reset when department changes
+                        });
+                        
+                        // Filter question papers for this department
+                        const filteredPapers = questionPapers.filter(paper => paper.departmentId === value);
+                        setFilteredQuestionPapers(filteredPapers);
+                        
+                        // Filter batches for this department
+                        const filteredBatches = batches.filter(batch => batch.departmentId === value);
+                        setFilteredBatches(filteredBatches);
+                      }}
                     >
-                      <SelectTrigger id="edit-batch-select">
-                        <SelectValue placeholder="Select Batch" />
+                      <SelectTrigger id="edit-department">
+                        <SelectValue placeholder="Select Department" />
                       </SelectTrigger>
                       <SelectContent>
-                        {batches.map((batch) => (
-                          <SelectItem key={batch._id} value={batch._id}>
-                            {batch.year + ' - ' + batch?.department?.name}
+                        {departments.map((dept) => (
+                          <SelectItem key={dept._id} value={dept._id}>
+                            {dept.name}
                           </SelectItem>
                         ))}
-                                            </SelectContent>
-                  </Select>
-                </div>
-)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div>
+                    <Label htmlFor="edit-questionPaper" className="text-sm font-medium flex items-center gap-2">
+                      <FileText size={16} className="text-blue-600" />
+                      Question Paper <span className="text-red-500">*</span>
+                    </Label>
+                    <Select
+                      value={typeof editSchedule.questionPaper === 'object' ? editSchedule.questionPaper._id : editSchedule.questionPaper}
+                      onValueChange={(value) => setEditSchedule({ ...editSchedule, questionPaper: value })}
+                      disabled={!editSchedule.department}
+                    >
+                      <SelectTrigger id="edit-questionPaper">
+                        <SelectValue placeholder={editSchedule.department ? "Select Question Paper" : "Select Department first"} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {filteredQuestionPapers.length > 0 ? (
+                          filteredQuestionPapers.map((paper) => (
+                            <SelectItem key={paper._id} value={paper._id}>
+                              {paper.title}
+                            </SelectItem>
+                          ))
+                        ) : (
+                          <SelectItem value="none" disabled>
+                            No question papers available
+                          </SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                
+                  <div>
+                    <Label htmlFor="edit-startTime" className="text-sm font-medium flex items-center gap-2">
+                      <Clock size={16} className="text-green-600" />
+                      Start Time <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="edit-startTime"
+                      type="datetime-local"
+                      value={editSchedule.startTime}
+                      onChange={(e) => setEditSchedule({ ...editSchedule, startTime: e.target.value })}
+                    />
+                  </div>
+                
+                  <div>
+                    <Label htmlFor="edit-endTime" className="text-sm font-medium flex items-center gap-2">
+                      <Clock size={16} className="text-red-600" />
+                      End Time <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="edit-endTime"
+                      type="datetime-local"
+                      value={editSchedule.endTime}
+                      onChange={(e) => setEditSchedule({ ...editSchedule, endTime: e.target.value })}
+                    />
+                  </div>
+                
+                  <div>
+                    <Label className="text-base font-medium">Scheduling Type</Label>
+                    <RadioGroup
+                      value={editSchedule.schedulingType}
+                      onValueChange={(value) => setEditSchedule({ 
+                        ...editSchedule, 
+                        schedulingType: value,
+                        batches: value === 'batch' ? editSchedule.batches : [],
+                        specificStudents: value === 'specific' ? editSchedule.specificStudents : []
+                      })}
+                      className="flex gap-6 mt-2"
+                    >
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="batch" id="edit-batch" />
+                        <Label htmlFor="edit-batch" className="flex items-center gap-2 cursor-pointer">
+                          <Users size={16} />
+                          Batch-based
+                        </Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="specific" id="edit-specific" />
+                        <Label htmlFor="edit-specific" className="flex items-center gap-2 cursor-pointer">
+                          <User size={16} />
+                          Specific Students
+                        </Label>
+                      </div>
+                    </RadioGroup>
+                  </div>
 
-{editSchedule.schedulingType === 'specific' && (
-  <div>
-    <Label>Select Students</Label>
-    <div className="mb-3">
-      <div className="relative">
-        <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
-        <Input
-          placeholder="Search students..."
-          value={studentSearchTerm}
-          onChange={(e) => setStudentSearchTerm(e.target.value)}
-          className="pl-8"
-        />
-      </div>
-    </div>
-    <div className="max-h-32 overflow-y-auto border rounded p-2">
-      {students
-        .slice((studentPage - 1) * studentRowsPerPage, studentPage * studentRowsPerPage)
-        .filter(
-          (student) =>
-            !studentSearchTerm.trim() ||
-            student.name?.toLowerCase().includes(studentSearchTerm.toLowerCase()) ||
-            student.email?.toLowerCase().includes(studentSearchTerm.toLowerCase()) ||
-            student.studentId?.toLowerCase().includes(studentSearchTerm.toLowerCase())
-        )
-        .map((student) => (
-          <div key={student._id} className="flex items-center space-x-2 py-1">
-            <Checkbox
-              checked={editSchedule.specificStudents?.includes(student._id)}
-              onCheckedChange={(checked) => {
-                const updatedStudents = checked
-                  ? [...(editSchedule.specificStudents || []), student._id]
-                  : (editSchedule.specificStudents || []).filter((id) => id !== student._id);
-                setEditSchedule({ ...editSchedule, specificStudents: updatedStudents });
-              }}
-            />
-            <Label className="text-sm">{student.name} ({student.studentId})</Label>
-          </div>
-        ))}
-    </div>
-    {/* Edit Dialog Student Pagination Controls */}
-    <div className="flex items-center justify-between mt-3 text-sm">
-      <div className="flex items-center gap-2">
-        <Label>Rows per page:</Label>
-        <Select
-          value={studentRowsPerPage.toString()}
-          onValueChange={(value) => {
-            setStudentRowsPerPage(Number(value));
-            setStudentPage(1); // Reset to first page
-          }}
-        >
-          <SelectTrigger className="w-20">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {[5, 10, 15].map((size) => (
-              <SelectItem key={size} value={size.toString()}>
-                {size}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setStudentPage((prev) => Math.max(prev - 1, 1))}
-          disabled={studentPage === 1}
-        >
-          Previous
-        </Button>
-        {Array.from(
-          { length: Math.ceil(students.length / studentRowsPerPage) },
-          (_, i) => i + 1
-        )
-          .slice(
-            Math.max(0, studentPage - 3),
-            Math.min(studentPage + 2, Math.ceil(students.length / studentRowsPerPage))
-          )
-          .map((page) => (
-            <Button
-              key={page}
-              variant={page === studentPage ? "default" : "outline"}
-              size="sm"
-              onClick={() => setStudentPage(page)}
-            >
-              {page}
-            </Button>
-          ))}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            setStudentPage((prev) =>
-              Math.min(prev + 1, Math.ceil(students.length / studentRowsPerPage))
-            )
-          }
-          disabled={studentPage === Math.ceil(students.length / studentRowsPerPage)}
-        >
-          Next
-        </Button>
-      </div>
-    </div>
-  </div>
-)}
-              </div>
-            )}
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
-              <Button onClick={handleUpdateSchedule}>Save Changes</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+                  {editSchedule.schedulingType === 'batch' && (
+                    <div>
+                      <Label htmlFor="edit-batch-select" className="text-sm font-medium flex items-center gap-2">
+                        <Users size={16} className="text-blue-600" />
+                        Batch <span className="text-red-500">*</span>
+                      </Label>
+                      <Select
+                        value={Array.isArray(editSchedule.batches) && editSchedule.batches.length > 0 ? 
+                          (typeof editSchedule.batches[0] === 'object' ? editSchedule.batches[0]._id : editSchedule.batches[0]) : ''}
+                        onValueChange={(value) => setEditSchedule({ ...editSchedule, batches: [value] })}
+                        disabled={!editSchedule.department}
+                      >
+                        <SelectTrigger id="edit-batch-select">
+                          <SelectValue placeholder={editSchedule.department ? "Select Batch" : "Select Department first"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filteredBatches.length > 0 ? (
+                            filteredBatches.map((batch) => (
+                              <SelectItem key={batch._id} value={batch._id}>
+                                {batch.year + (batch.department?.name ? ` - ${batch.department.name}` : '')}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <SelectItem value="none" disabled>
+                              No batches available
+                            </SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  
+                  {editSchedule.schedulingType === 'specific' && (
+                    <div>
+                      <Label className="text-sm font-medium flex items-center gap-2">
+                        <User size={16} className="text-blue-600" />
+                        Select Students <span className="text-red-500">*</span>
+                      </Label>
+                      <div className="mb-3 mt-2">
+                        <div className="relative">
+                          <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
+                          <Input
+                            placeholder="Search students..."
+                            value={studentSearchTerm}
+                            onChange={(e) => setStudentSearchTerm(e.target.value)}
+                            className="pl-8"
+                          />
+                        </div>
+                      </div>
+                      <div className="max-h-32 overflow-y-auto border rounded p-2">
+                        {students
+                          .filter(student => student.departmentId === editSchedule.department)
+                          .slice((studentPage - 1) * studentRowsPerPage, studentPage * studentRowsPerPage)
+                          .filter(
+                            (student) =>
+                              !studentSearchTerm.trim() ||
+                              student.name?.toLowerCase().includes(studentSearchTerm.toLowerCase()) ||
+                              student.email?.toLowerCase().includes(studentSearchTerm.toLowerCase()) ||
+                              student.studentId?.toLowerCase().includes(studentSearchTerm.toLowerCase())
+                          )
+                          .map((student) => (
+                            <div key={student._id} className="flex items-center space-x-2 py-1">
+                              <Checkbox
+                                checked={editSchedule.specificStudents?.includes(student._id)}
+                                onCheckedChange={(checked) => {
+                                  const updatedStudents = checked
+                                    ? [...(editSchedule.specificStudents || []), student._id]
+                                    : (editSchedule.specificStudents || []).filter((id) => id !== student._id);
+                                  setEditSchedule({ ...editSchedule, specificStudents: updatedStudents });
+                                }}
+                              />
+                              <Label className="text-sm">{student.name} ({student.email})</Label>
+                            </div>
+                          ))}
+                      </div>
+                      {/* Edit Dialog Student Pagination Controls */}
+                      <div className="flex items-center justify-between mt-3 text-sm">
+                        <div className="flex items-center gap-2">
+                          <Label>Rows per page:</Label>
+                          <Select
+                            value={studentRowsPerPage.toString()}
+                            onValueChange={(value) => {
+                              setStudentRowsPerPage(Number(value));
+                              setStudentPage(1); // Reset to first page
+                            }}
+                          >
+                            <SelectTrigger className="w-20">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {[5, 10, 15].map((size) => (
+                                <SelectItem key={size} value={size.toString()}>
+                                  {size}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setStudentPage((prev) => Math.max(prev - 1, 1))}
+                            disabled={studentPage === 1}
+                          >
+                            Previous
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setStudentPage((prev) => prev + 1)}
+                            disabled={studentPage * studentRowsPerPage >= students.filter(student => student.departmentId === editSchedule.department).length}
+                          >
+                            Next
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
-              <DialogFooter className="pt-4 border-t">
+              <DialogFooter className="pt-4 border-t sticky bottom-0 bg-background">
                 <Button variant="outline" onClick={() => setIsEditDialogOpen(false)} className="px-6">
                   Cancel
                 </Button>
-                <Button onClick={handleUpdateSchedule} className="px-6 bg-blue-600 hover:bg-blue-700">
-                  Save Changes
+                <Button 
+                  onClick={handleUpdateSchedule} 
+                  className="px-6 bg-blue-600 hover:bg-blue-700"
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <>
+                      <div className="animate-spin mr-2 h-4 w-4 border-2 border-white border-t-transparent rounded-full"></div>
+                      Saving...
+                    </>
+                  ) : (
+                    'Save Changes'
+                  )}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -1701,14 +1499,26 @@ const ManageExamSchedules = () => {
                 <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)} className="px-6">
                   Cancel
                 </Button>
-                <Button variant="destructive" onClick={handleDeleteSchedule} className="px-6">
-                  Delete Schedule
+                <Button 
+                  variant="destructive" 
+                  onClick={handleDeleteSchedule} 
+                  className="px-6"
+                  disabled={isLoading}
+                >
+                                   {isLoading ? (
+                    <>
+                      <div className="animate-spin mr-2 h-4 w-4 border-2 border-white border-t-transparent rounded-full"></div>
+                      Deleting...
+                    </>
+                  ) : (
+                    'Delete Schedule'
+                  )}
                 </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
         </CardContent>
-      </Card>
+      </div>
     </div>
   );
 };

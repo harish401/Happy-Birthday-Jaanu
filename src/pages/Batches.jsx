@@ -64,6 +64,7 @@ const Batches = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedDepartments, setExpandedDepartments] = useState(new Set());
+  const [batchName, setBatchName] = useState('');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -98,10 +99,12 @@ const Batches = () => {
       setEditingBatch(batch);
       setSelectedDate(parse(batch.year, 'MMM yyyy', new Date()));
       setDepartmentId(typeof batch.department === 'string' ? batch.department : batch.department._id);
+      setBatchName(batch.name);
     } else {
       setEditingBatch(null);
       setSelectedDate(null);
       setDepartmentId('');
+      setBatchName('');
     }
     setIsDialogOpen(true);
   };
@@ -111,6 +114,7 @@ const Batches = () => {
     setEditingBatch(null);
     setSelectedDate(null);
     setDepartmentId('');
+    setBatchName('');
   };
 
   const handleSubmit = async (e) => {
@@ -138,20 +142,20 @@ const Batches = () => {
 
     try {
       const formattedYear = format(selectedDate, 'MMM yyyy');
+      const batchData = {
+        department: departmentId,
+        year: formattedYear,
+        name: batchName
+      };
+
       if (editingBatch) {
-        await batchService.update(editingBatch._id, { 
-          year: formattedYear, 
-          department: departmentId 
-        });
+        await batchService.update(editingBatch._id, batchData);
         toast({
           title: 'Success',
           description: 'Batch updated successfully!',
         });
       } else {
-        await batchService.create({ 
-          year: formattedYear, 
-          department: departmentId 
-        });
+        await batchService.create(batchData);
         toast({
           title: 'Success',
           description: 'Batch created successfully!',
@@ -455,7 +459,18 @@ const Batches = () => {
                   </SelectContent>
                 </Select>
               </div>
-              
+
+              <div className="space-y-2">
+                <Label htmlFor="batch-name">Batch Name</Label>
+                <Input
+                  id="batch-name"
+                  placeholder="Enter batch name (e.g. Batch 75, July 2025 A)"
+                  value={batchName}
+                  onChange={(e) => setBatchName(e.target.value)}
+                  required
+                />
+              </div>
+
               <div className="space-y-2">
                 <Label htmlFor="batch-year">Batch Year</Label>
                 <Popover>

@@ -13,12 +13,17 @@ import {
   BookOpen,
   DollarSign,
   MessageSquare,
+  PlayCircle,
+  Clock,
+  Check,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import dashboardService from '@/lib/dashboardService';
+import { Progress } from '@/components/ui/progress';
+import { Button } from '@/components/ui/button';
 
-const StatCard = ({ title, value, icon, description }) => (
-  <Card>
+const StatCard = ({ title, value, icon, description, progress }) => (
+  <Card className="transition-all hover:shadow-md">
     <CardHeader className="pb-2">
       <div className="flex items-center justify-between">
         <CardTitle className="text-lg font-medium">{title}</CardTitle>
@@ -31,6 +36,14 @@ const StatCard = ({ title, value, icon, description }) => (
       <div className="text-2xl font-bold">{value}</div>
       {description && (
         <CardDescription className="mt-1">{description}</CardDescription>
+      )}
+      {progress !== undefined && (
+        <div className="mt-2">
+          <Progress value={progress} className="h-2" />
+          <div className="text-xs text-muted-foreground mt-1 text-right">
+            {progress}% Paid
+          </div>
+        </div>
       )}
     </CardContent>
   </Card>
@@ -52,7 +65,6 @@ const StudentDashboard = () => {
       totalFee: 0,
       discount: 0,
       amountDue: 0,
-      nextPaymentDate: null,
       isFullPaid: false,
     },
     recentEnquiries: [],
@@ -83,6 +95,15 @@ const StudentDashboard = () => {
     }
   }, [user, toast]);
 
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { 
+      month: 'short', 
+      day: 'numeric',
+      year: 'numeric'
+    });
+  };
+
   const stats = [
     {
       title: 'Enrolled Batch',
@@ -102,7 +123,10 @@ const StudentDashboard = () => {
       icon: <DollarSign className="h-4 w-4 text-primary" />,
       description: dashboardData.paymentStatus.isFullPaid
         ? 'All fees paid'
-        : `Due by ${new Date(dashboardData.paymentStatus.nextPaymentDate || Date.now()).toLocaleDateString()}`,
+        : `Total Fee: $${dashboardData.paymentStatus.totalFee.toLocaleString()}`,
+      progress: dashboardData.paymentStatus.totalFee > 0 
+        ? ((dashboardData.paymentStatus.totalFee - dashboardData.paymentStatus.amountDue) / dashboardData.paymentStatus.totalFee) * 100
+        : 0,
     },
     {
       title: 'Total Enquiries',
@@ -140,8 +164,16 @@ const StudentDashboard = () => {
       <div className="grid gap-6 mt-8 lg:grid-cols-2">
         <Card className="col-span-1">
           <CardHeader>
-            <CardTitle>Recent Videos</CardTitle>
-            <CardDescription>Latest active videos in your batch</CardDescription>
+            <div className="flex justify-between items-center">
+              <div>
+                <CardTitle>Recent Videos</CardTitle>
+                <CardDescription>Latest active videos in your batch</CardDescription>
+              </div>
+              <div className="flex items-center text-sm text-muted-foreground">
+                <Clock className="h-4 w-4 mr-1" />
+                {dashboardData.stats.activeVideos} Active
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
@@ -153,13 +185,12 @@ const StudentDashboard = () => {
                   >
                     <div className="flex items-center">
                       <div className="h-8 w-8 rounded bg-primary/10 flex items-center justify-center mr-3">
-                        <BookOpen className="h-4 w-4 text-primary" />
+                        <PlayCircle className="h-4 w-4 text-primary" />
                       </div>
                       <div>
                         <p className="font-medium">{video.title}</p>
                         <p className="text-sm text-muted-foreground">
-                          Uploaded{' '}
-                          {new Date(video.uploadedAt || Date.now()).toLocaleDateString()}
+                          Uploaded {formatDate(video.uploadedAt)}
                         </p>
                       </div>
                     </div>
@@ -194,8 +225,7 @@ const StudentDashboard = () => {
                       <div>
                         <p className="font-medium">{enquiry.subject}</p>
                         <p className="text-sm text-muted-foreground">
-                          Status: {enquiry.status} |{' '}
-                          {new Date(enquiry.createdAt || Date.now()).toLocaleDateString()}
+                          Status: {enquiry.status} | {formatDate(enquiry.createdAt)}
                         </p>
                       </div>
                     </div>
@@ -203,7 +233,8 @@ const StudentDashboard = () => {
                 ))
               ) : (
                 <div className="text-center py-4 text-muted-foreground">
-                  No enquiries found
+                  <div className="mb-2">No enquiries found</div>
+                  <Button variant="outline">Ask a question</Button>
                 </div>
               )}
             </div>

@@ -119,8 +119,8 @@ import StudentDashboard from "./pages/StudentDashboard";
 import Landing from "./Landing";
 import FinishingSchool from "./Landing/FinishingSchools";
 import ProfessionalServices from "./Landing/ProfessionalServices";
-import CreateQuestion from "./pages/CreateQuestion";
-import CreateQuestionPaper from "./pages/CreateQuestionPaper";
+
+
 import ScheduleExam from "./pages/ScheduleExam";
 import DownloadQuestionPaper from "./pages/DownloadQuestionPaper";
 import ExamsStudent from "./pages/ExamStudent";
@@ -131,12 +131,17 @@ import ExamResults from "./pages/Exams/ExamResults";
 import ExamHistory from "./pages/Exams/ExamHistory";
 import Chatbot from "./components/layout/Chatbot";
 import StudentsSummary from "./pages/StudentsSummary";
+import CreateQuestionScreen from "./pages/Exams/ManageQuestion";
+import ManageQuestionPapers from "./pages/Exams/ManageQuestionPapers";
+import VideoPlayerPage from "./pages/Vc";
+import RecycleBin from "./pages/recycle/Recycle";
+
 
 const queryClient = new QueryClient();
 
 const AppContent = () => {
   const { user } = useAuth();
-
+  const { forcedLogoutInfo, setForcedLogoutInfo } = useAuth();
   return (
     <>
       <Routes>
@@ -160,8 +165,8 @@ const AppContent = () => {
         <Route path="/enquiries" element={<Enquiries />} />
         <Route path="/admin-enquiries" element={<AdminEnquiries />} />
         <Route path="/exams" element={<ExamsAdmin />} />
-        <Route path="/exams/create-question" element={<CreateQuestion />} />
-        <Route path="/exams/create-question-paper" element={<CreateQuestionPaper />} />
+        <Route path="/create-question" element={<CreateQuestionScreen />} />
+        <Route path="/create-question-paper" element={<ManageQuestionPapers />} />
         <Route path="/exams/schedule-exam" element={<ScheduleExam />} />
         <Route path="/exams/download-question-paper" element={<DownloadQuestionPaper />} />
         <Route path="/student-exams" element={<ExamsStudent />} />
@@ -169,10 +174,13 @@ const AppContent = () => {
         <Route path="/student-exams/results/:resultId" element={<ExamResults />} />
         <Route path="/student-exams/history" element={<ExamHistory />} />
         <Route path="/students/:studentId" element={<StudentsSummary />} />
+        <Route path="/student/video/:classroomId/:videoId" element={<VideoPlayerPage/>} />
+        <Route path="/recycle-bin" element={<RecycleBin />} />
         {/* Catch-all route */}
         <Route path="*" element={<NotFound />} />
       </Routes>
       {user && <Chatbot />}
+      
     </>
   );
 };

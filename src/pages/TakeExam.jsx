@@ -893,48 +893,40 @@ const TakeExam = () => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [isLoading, setIsLoading] = useState(true);
-  const [questionsLoaded, setQuestionsLoaded] = useState(false); // New state to track loading
+  const [questionsLoaded, setQuestionsLoaded] = useState(false);
   const [remainingTime, setRemainingTime] = useState(0);
   const [showWarning, setShowWarning] = useState(false);
   const [examFinished, setExamFinished] = useState(false);
   const [totalQuestions, setTotalQuestions] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showCountdown, setShowCountdown] = useState(false); // Start as false
+  const [showCountdown, setShowCountdown] = useState(false);
   const [countdownValue, setCountdownValue] = useState(3);
   const [showLeaveWarning, setShowLeaveWarning] = useState(false);
   const [examStarted, setExamStarted] = useState(false);
-  
-  // State for marked for review
   const [markedForReview, setMarkedForReview] = useState(new Set());
-  const [showReviewSheet, setShowReviewSheet] = useState(false);
   const [markedQuestions, setMarkedQuestions] = useState([]);
+  const [showReviewSheet, setShowReviewSheet] = useState(false);
 
   // Refs
   const fullscreenRef = useRef(null);
 
-  // Initialize exam - single entry point for all loading
+  // Initialize exam
   const initializeExam = async () => {
     setIsLoading(true);
     try {
       const data = await studentService.getStudentByUserId(user._id);
       const userId = data._id;
       console.log('Initializing exam with scheduleId:', examScheduleId, 'userId:', userId);
-      
-      // Start exam and get attempt
+
       const response = await examService.startExam(examScheduleId, { studentId: userId });
       console.log('Start exam response:', response);
       setAttempt(response.attempt._id);
-      
-      // Load all questions immediately after getting attempt
+
       await loadAllQuestions(response.attempt._id);
-      
-      // Mark questions as loaded and show countdown
+
       setQuestionsLoaded(true);
       setShowCountdown(true);
-      
-      // Start countdown timer
       startCountdownTimer();
-      
     } catch (error) {
       console.error('Error initializing exam:', error.response?.data || error.message);
       handleExamError(error);
@@ -949,7 +941,6 @@ const TakeExam = () => {
       setCountdownValue((prev) => {
         if (prev <= 1) {
           clearInterval(countdownInterval);
-          // Transition to exam start
           setShowCountdown(false);
           setExamStarted(true);
           return 0;
@@ -959,75 +950,65 @@ const TakeExam = () => {
     }, 1000);
   };
 
-  // Load all questions - called only once
+  // Load all questions
   const loadAllQuestions = async (attemptId) => {
     try {
       console.log('Loading questions for attemptId:', attemptId);
       const firstQuestion = await examService.getQuestionByIndex(attemptId, 0);
       console.log('First question response:', firstQuestion);
-      
+
       if (firstQuestion.finished) {
         console.log('Exam finished, redirecting to results');
         handleFinishExam();
         return;
       }
-      
+
       setTotalQuestions(firstQuestion.totalQuestions);
       setRemainingTime(firstQuestion.remainingTime);
-      
-      // Initialize marked for review from first question response
+
       if (firstQuestion.markedForReviewCount) {
         await loadMarkedForReviewQuestions(attemptId);
       }
-      
+
       const allQuestions = Array(firstQuestion.totalQuestions).fill(null);
       const newAnswers = {};
       const newMarkedForReview = new Set();
-      
-      // Load all questions in parallel for better performance
-      const questionPromises = Array.from({ length: firstQuestion.totalQuestions }, (_, i) => 
+
+      const questionPromises = Array.from({ length: firstQuestion.totalQuestions }, (_, i) =>
         examService.getQuestionByIndex(attemptId, i)
       );
-      
+
       const questionResponses = await Promise.all(questionPromises);
-      
+
       questionResponses.forEach((questionData, i) => {
         console.log(`Question ${i} data:`, questionData);
-        
+
         if (questionData.finished) {
           console.log('Exam finished at question index:', i);
           handleFinishExam();
           return;
         }
-        
+
         allQuestions[i] = questionData.question;
-        
-        // Track marked for review status
+
         if (questionData.isMarkedForReview) {
           newMarkedForReview.add(questionData.question._id);
         }
-        
-        // Process answers
-        if (questionData.question.subQuestions && questionData.question.subQuestions.length > 0) {
-          questionData.question.subQuestions.forEach((subQuestion) => {
-            if (subQuestion.userAnswer) {
-              newAnswers[subQuestion._id] = subQuestion.userAnswer;
-            }
-          });
-        } else {
-          if (questionData.userAnswer) {
-            newAnswers[questionData.question._id] = questionData.userAnswer;
-          }
+
+        // Handle user answers
+        if (questionData.question.questionType === 'comprehensive' && questionData.userAnswer) {
+          newAnswers[questionData.question._id] = questionData.userAnswer;
+        } else if (questionData.userAnswer) {
+          newAnswers[questionData.question._id] = questionData.userAnswer;
         }
       });
-      
+
       setQuestions(allQuestions);
       setAnswers(newAnswers);
       setMarkedForReview(newMarkedForReview);
       setCurrentQuestionIndex(0);
-      
+
       console.log('All questions loaded successfully');
-      
     } catch (error) {
       console.error('Error loading questions:', error.response?.data || error.message);
       toast({
@@ -1062,7 +1043,7 @@ const TakeExam = () => {
     try {
       const response = await examService.getMarkedForReviewQuestions(attemptId);
       setMarkedQuestions(response.markedQuestions);
-      const markedSet = new Set(response.markedQuestions.map(q => q.questionId));
+      const markedSet = new Set(response.markedQuestions.map((q) => q.questionId));
       setMarkedForReview(markedSet);
     } catch (error) {
       console.error('Error loading marked questions:', error);
@@ -1072,13 +1053,13 @@ const TakeExam = () => {
   // Toggle mark for review
   const handleMarkForReview = async (questionId, markForReview) => {
     if (!attempt) return;
-    
+
     try {
       const response = await examService.markForReview(attempt, {
         questionId,
-        markForReview
+        markForReview,
       });
-      
+
       if (response.success) {
         const newMarkedForReview = new Set(markedForReview);
         if (markForReview) {
@@ -1087,10 +1068,8 @@ const TakeExam = () => {
           newMarkedForReview.delete(questionId);
         }
         setMarkedForReview(newMarkedForReview);
-        
-        // Refresh marked questions list
         await loadMarkedForReviewQuestions(attempt);
-        
+
         toast({
           title: 'Success',
           description: response.message,
@@ -1112,9 +1091,18 @@ const TakeExam = () => {
     if (!attempt || !questions[currentQuestionIndex]) return;
     const currentQuestion = questions[currentQuestionIndex];
 
-    if (currentQuestion.subQuestions && currentQuestion.subQuestions.length > 0) {
-      // For comprehensive questions
-      const allAnswered = currentQuestion.subQuestions.every((subQuestion) => answers[subQuestion._id]);
+    if (currentQuestion.questionType === 'comprehensive') {
+      const subAnswers = {};
+      let allAnswered = true;
+
+      currentQuestion.subQuestions.forEach((subQuestion, subIndex) => {
+        if (!answers[currentQuestion._id]?.[subIndex]) {
+          allAnswered = false;
+        } else {
+          subAnswers[subIndex] = answers[currentQuestion._id][subIndex];
+        }
+      });
+
       if (!allAnswered) {
         toast({
           title: 'Incomplete Answers',
@@ -1123,17 +1111,16 @@ const TakeExam = () => {
         });
         return;
       }
+
       try {
-        for (const subQuestion of currentQuestion.subQuestions) {
-          const subQuestionId = subQuestion._id;
-          const answer = answers[subQuestionId];
-          console.log('Submitting sub-question answer:', { questionId: currentQuestion._id, subQuestionId, answer });
-          await examService.submitAnswer(attempt, {
-            questionId: currentQuestion._id,
-            subQuestionId,
-            answer,
-          });
-        }
+        console.log('Submitting comprehensive question answer:', {
+          questionId: currentQuestion._id,
+          answer: subAnswers,
+        });
+        await examService.submitAnswer(attempt, {
+          questionId: currentQuestion._id,
+          answer: subAnswers,
+        });
         toast({
           title: 'Answers Saved',
           description: `Answers for question ${currentQuestionIndex + 1} saved.`,
@@ -1143,7 +1130,7 @@ const TakeExam = () => {
           handleNextQuestion();
         }
       } catch (error) {
-        console.error('Error submitting sub-question answers:', error.response?.data || error.message);
+        console.error('Error submitting comprehensive question answers:', error.response?.data || error.message);
         toast({
           title: 'Error',
           description: 'Failed to submit answers',
@@ -1151,7 +1138,6 @@ const TakeExam = () => {
         });
       }
     } else {
-      // For single questions
       const currentAnswer = answers[currentQuestion._id];
       if (!currentAnswer) {
         toast({
@@ -1222,7 +1208,7 @@ const TakeExam = () => {
       if (document.fullscreenElement) {
         await document.exitFullscreen();
       }
-      navigate(`/exam-attempts/${attempt}/results`);
+      navigate(`/student-exams/results/${attempt}`, );
     } catch (error) {
       console.error('Error finishing exam:', error.response?.data || error.message);
       toast({
@@ -1241,11 +1227,14 @@ const TakeExam = () => {
   };
 
   // Update selected answer
-  const handleAnswerChange = (questionId, subQuestionId, value) => {
-    if (subQuestionId) {
+  const handleAnswerChange = (questionId, subIndex, value) => {
+    if (subIndex !== null && subIndex !== undefined) {
       setAnswers({
         ...answers,
-        [subQuestionId]: value,
+        [questionId]: {
+          ...(answers[questionId] || {}),
+          [subIndex]: value,
+        },
       });
     } else {
       setAnswers({
@@ -1291,17 +1280,16 @@ const TakeExam = () => {
     }
   };
 
-  // Mount effect - single initialization
+  // Mount effect
   useEffect(() => {
     if (user) {
-      initializeExam(); // Single call to initialize everything
+      initializeExam();
     }
-    
-    // Event listeners
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     window.addEventListener('beforeunload', handleBeforeUnload);
-    
+
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
@@ -1309,7 +1297,7 @@ const TakeExam = () => {
     };
   }, [user]);
 
-  // Fullscreen effect - only when exam starts
+  // Fullscreen effect
   useEffect(() => {
     if (examStarted && !isFullscreen) {
       toggleFullscreen();
@@ -1319,7 +1307,7 @@ const TakeExam = () => {
   // Timer effect
   useEffect(() => {
     if (!attempt || remainingTime <= 0 || examFinished || !examStarted) return;
-    
+
     const timer = setInterval(() => {
       setRemainingTime((prev) => {
         if (prev <= 60 && prev > 0) {
@@ -1332,11 +1320,11 @@ const TakeExam = () => {
         return prev - 1;
       });
     }, 1000);
-    
+
     return () => clearInterval(timer);
   }, [attempt, remainingTime, examFinished, examStarted]);
 
-  // Loading UI - shown while initializing
+  // Loading UI
   if (isLoading || !questionsLoaded) {
     return (
       <MainLayout requiredRole="student" hideNavigation={true}>
@@ -1351,7 +1339,7 @@ const TakeExam = () => {
     );
   }
 
-  // Countdown UI - shown after questions are loaded
+  // Countdown UI
   if (showCountdown) {
     return (
       <MainLayout requiredRole="student" hideNavigation={true}>
@@ -1378,10 +1366,10 @@ const TakeExam = () => {
 
   // Check if all sub-questions are answered
   const areAllSubQuestionsAnswered = (question) => {
-    if (!question.subQuestions || question.subQuestions.length === 0) {
-      return answers[question._id];
+    if (!question || question.questionType !== 'comprehensive') {
+      return answers[question?._id];
     }
-    return question.subQuestions.every((subQuestion) => answers[subQuestion._id]);
+    return question.subQuestions.every((_, subIndex) => answers[question._id]?.[subIndex]);
   };
 
   // Get question status for styling
@@ -1389,7 +1377,7 @@ const TakeExam = () => {
     const isAnswered = areAllSubQuestionsAnswered(question);
     const isMarked = markedForReview.has(question._id);
     const isCurrent = currentQuestionIndex === index;
-    
+
     if (isCurrent) return 'current';
     if (isMarked && isAnswered) return 'marked-answered';
     if (isMarked) return 'marked';
@@ -1433,8 +1421,7 @@ const TakeExam = () => {
                   Time Remaining: {formatTime(remainingTime)}
                 </span>
               </div>
-              
-              {/* Review Sheet */}
+
               <Sheet open={showReviewSheet} onOpenChange={setShowReviewSheet}>
                 <SheetTrigger asChild>
                   <Button variant="outline" className="relative">
@@ -1465,26 +1452,26 @@ const TakeExam = () => {
                         >
                           <div className="flex justify-between items-start mb-2">
                             <span className="font-medium text-sm">
-                              Question {markedQ.questionNumber}
+                              Question {markedQ.questionNumber} ({markedQ.questionType})
                             </span>
-                            <span className={`text-xs px-2 py-1 rounded-full ${
-                              markedQ.isAnswered 
-                                ? 'bg-green-100 text-green-700' 
-                                : 'bg-red-100 text-red-700'
-                            }`}>
+                            <span
+                              className={`text-xs px-2 py-1 rounded-full ${
+                                markedQ.isAnswered
+                                  ? 'bg-green-100 text-green-700'
+                                  : 'bg-red-100 text-red-700'
+                              }`}
+                            >
                               {markedQ.isAnswered ? 'Answered' : 'Not Answered'}
                             </span>
                           </div>
-                          <p className="text-sm text-gray-600 line-clamp-2">
-                            {markedQ.text}
-                          </p>
+                          <p className="text-sm text-gray-600 line-clamp-2">{markedQ.text}</p>
                         </div>
                       ))
                     )}
                   </div>
                 </SheetContent>
               </Sheet>
-              
+
               <Button variant="outline" size="icon" onClick={toggleFullscreen}>
                 {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
               </Button>
@@ -1520,10 +1507,10 @@ const TakeExam = () => {
               {Array.from({ length: totalQuestions }, (_, i) => {
                 const question = questions[i];
                 if (!question) return null;
-                
+
                 const status = getQuestionStatus(question, i);
                 const isMarked = markedForReview.has(question._id);
-                
+
                 return (
                   <Button
                     key={i}
@@ -1557,7 +1544,7 @@ const TakeExam = () => {
             <Card className="mb-6 shadow-lg border-t-4 border-t-primary">
               <CardHeader>
                 <CardTitle className="flex justify-between items-center">
-                  <span>Question {currentQuestionIndex + 1}</span>
+                  <span>Question {currentQuestionIndex + 1} ({currentQuestion.questionType})</span>
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-normal text-muted-foreground">
                       {areAllSubQuestionsAnswered(currentQuestion) ? 'Answered' : 'Not answered'}
@@ -1570,31 +1557,39 @@ const TakeExam = () => {
                     )}
                   </div>
                 </CardTitle>
-                <p className="text-lg font-medium">{currentQuestion.text}</p>
+                {currentQuestion.clinicalScenario && (
+                  <div className="mt-2 p-4 bg-blue-50 rounded-md">
+                    <h3 className="text-md font-semibold mb-2">Clinical Scenario</h3>
+                    <p className="text-sm text-gray-700">{currentQuestion.clinicalScenario}</p>
+                  </div>
+                )}
+                <p className="text-lg font-medium mt-4">{currentQuestion.text}</p>
               </CardHeader>
               <CardContent>
-                {currentQuestion.subQuestions && currentQuestion.subQuestions.length > 0 ? (
+                {currentQuestion.questionType === 'comprehensive' && currentQuestion.subQuestions?.length > 0 ? (
                   currentQuestion.subQuestions.map((subQuestion, subIndex) => (
-                    <div key={subQuestion._id} className="mt-6 border-t pt-4">
+                    <div key={subIndex} className="mt-6 border-t pt-4">
                       <h3 className="text-md font-medium mb-4">
                         Sub-Question {subIndex + 1}: {subQuestion.text}
                       </h3>
                       <RadioGroup
-                        value={answers[subQuestion._id] || ''}
-                        onValueChange={(value) => handleAnswerChange(currentQuestion._id, subQuestion._id, value)}
+                        value={answers[currentQuestion._id]?.[subIndex] || ''}
+                        onValueChange={(value) => handleAnswerChange(currentQuestion._id, subIndex, value)}
                         className="space-y-4"
                       >
                         {subQuestion.options.map((option, optIndex) => (
                           <div
                             key={optIndex}
-                            className={`flex items-center space-x-2 border p-3 rounded-md hover:bg-muted transition-colors ${answers[subQuestion._id] === option ? 'bg-blue-50 border-blue-300' : ''}`}
+                            className={`flex items-center space-x-2 border p-3 rounded-md hover:bg-muted transition-colors ${
+                              answers[currentQuestion._id]?.[subIndex] === option ? 'bg-blue-50 border-blue-300' : ''
+                            }`}
                           >
                             <RadioGroupItem
                               value={option}
-                              id={`sub-option-${subIndex}-${optIndex}`}
+                              id={`sub-option-${currentQuestion._id}-${subIndex}-${optIndex}`}
                             />
                             <Label
-                              htmlFor={`sub-option-${subIndex}-${optIndex}`}
+                              htmlFor={`sub-option-${currentQuestion._id}-${subIndex}-${optIndex}`}
                               className="flex-grow cursor-pointer"
                             >
                               {option}
@@ -1610,17 +1605,19 @@ const TakeExam = () => {
                     onValueChange={(value) => handleAnswerChange(currentQuestion._id, null, value)}
                     className="space-y-4"
                   >
-                    {currentQuestion?.options?.map((option, index) => (
+                    {currentQuestion.options?.map((option, index) => (
                       <div
                         key={index}
-                        className={`flex items-center space-x-2 border p-3 rounded-md hover:bg-muted transition-colors ${answers[currentQuestion._id] === option ? 'bg-blue-50 border-blue-300' : ''}`}
+                        className={`flex items-center space-x-2 border p-3 rounded-md hover:bg-muted transition-colors ${
+                          answers[currentQuestion._id] === option ? 'bg-blue-50 border-blue-300' : ''
+                        }`}
                       >
                         <RadioGroupItem
                           value={option}
-                          id={`option-${currentQuestionIndex}-${index}`}
+                          id={`option-${currentQuestion._id}-${index}`}
                         />
                         <Label
-                          htmlFor={`option-${currentQuestionIndex}-${index}`}
+                          htmlFor={`option-${currentQuestion._id}-${index}`}
                           className="flex-grow cursor-pointer"
                         >
                           {option}
@@ -1641,22 +1638,23 @@ const TakeExam = () => {
                   </Button>
                 </div>
                 <div className="flex space-x-2">
-                  {/* Mark for Review Button */}
                   <Button
-                    variant={markedForReview.has(currentQuestion._id) ? "destructive" : "secondary"}
-                    onClick={() => handleMarkForReview(
-                      currentQuestion._id, 
-                      !markedForReview.has(currentQuestion._id)
-                    )}
+                    variant={markedForReview.has(currentQuestion._id) ? 'destructive' : 'secondary'}
+                    onClick={() => handleMarkForReview(currentQuestion._id, !markedForReview.has(currentQuestion._id))}
                     className="flex items-center gap-2"
                   >
-                    <BookmarkIcon className={`h-4 w-4 ${markedForReview.has(currentQuestion._id) ? 'fill-current' : ''}`} />
+                    <BookmarkIcon
+                      className={`h-4 w-4 ${markedForReview.has(currentQuestion._id) ? 'fill-current' : ''}`}
+                    />
                     {markedForReview.has(currentQuestion._id) ? 'Unmark' : 'Mark for Review'}
                   </Button>
-
                   <Button
                     onClick={handleSubmitAnswer}
-                    disabled={currentQuestion.subQuestions && currentQuestion.subQuestions.length > 0 ? !currentQuestion.subQuestions.every((sq) => answers[sq._id]) : !answers[currentQuestion._id]}
+                    disabled={
+                      currentQuestion.questionType === 'comprehensive'
+                        ? !currentQuestion.subQuestions.every((_, subIndex) => answers[currentQuestion._id]?.[subIndex])
+                        : !answers[currentQuestion._id]
+                    }
                     className="bg-green-600 hover:bg-green-700"
                   >
                     Save Answer

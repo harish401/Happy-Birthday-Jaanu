@@ -13,6 +13,10 @@ const classroomService = {
     const response = await api.get(`/classrooms/batch/${batchId}`);
     return response.data;
   },
+  getAllClassrooms: async () => {
+    const response = await api.get(`/classrooms`);
+    return response.data;
+  },
   getClassroomById: async (id) => {
     const response = await api.get(`/classrooms/${id}`);
     return response.data;
@@ -72,6 +76,38 @@ getClassroomsForStudent: async (studentId) => {
     });
     return response.data;
   },
+  assignVideoToStudent: async (videoId, studentId, { startDate, endDate }) => {
+    const response = await api.post(`classrooms/videos/${videoId}/assign`, {
+      studentId,
+      startDate,
+      endDate,
+    });
+    return response.data;
+  },
+  // Add new methods
+checkVideoAccess: async (studentId, classroomId, videoId) => {
+  const response = await api.get(`/classrooms/${classroomId}/videos/${videoId}/access-check/${studentId}`);
+  return response.data;
+},
+
+recordVideoAccess: async (studentId, classroomId, videoId) => {
+  const response = await api.post(`/classrooms/${classroomId}/videos/${videoId}/access/${studentId}`);
+  return response.data;
+},
+
+updateVideoProgress: async (studentId, classroomId, videoId, watchedPercentage, watchedDuration, isComplete) => {
+  const response = await api.patch(`/classrooms/${classroomId}/videos/${videoId}/progress/${studentId}`, {
+    watchedPercentage,
+    watchedDuration,
+    isComplete,
+  });
+  return response.data;
+},
+
+getVideoAccessStats: async (studentId, classroomId, videoId) => {
+  const response = await api.get(`/classrooms/${classroomId}/videos/${videoId}/stats/${studentId}`);
+  return response.data;
+},
 };
 
 export default classroomService;

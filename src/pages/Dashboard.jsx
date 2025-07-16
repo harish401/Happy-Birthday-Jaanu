@@ -33,6 +33,8 @@ import {
 } from 'recharts';
 import { useToast } from '@/components/ui/use-toast';
 import dashboardService from '@/lib/dashboardService';
+import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
 
 const StatCard = ({ title, value, icon, description, trend }) => (
   <Card>
@@ -81,6 +83,13 @@ const AdminDashboard = () => {
     paymentStatusData: [],
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [animatedStats, setAnimatedStats] = useState({
+    students: 0,
+    batches: 0,
+    staffMembers: 0,
+    feesCollected: 0,
+    pendingPayments: 0,
+  });
 
   useEffect(() => {
     const fetchData = async () => {
@@ -105,10 +114,25 @@ const AdminDashboard = () => {
     }
   }, [user, toast]);
 
+  useEffect(() => {
+    if (dashboardData && dashboardData.stats) {
+      const interval = setInterval(() => {
+        setAnimatedStats(prev => ({
+          students: Math.min(prev.students + Math.ceil(dashboardData.stats.totalStudents / 50), dashboardData.stats.totalStudents),
+          batches: Math.min(prev.batches + Math.ceil(dashboardData.batches.length / 50), dashboardData.batches.length),
+          staffMembers: Math.min(prev.staffMembers + Math.ceil(dashboardData.stats.staffMembers / 50), dashboardData.stats.staffMembers),
+          feesCollected: Math.min(prev.feesCollected + Math.ceil(dashboardData.stats.feesCollected / 50), dashboardData.stats.feesCollected),
+          pendingPayments: Math.min(prev.pendingPayments + Math.ceil(dashboardData.stats.pendingPayments / 50), dashboardData.stats.pendingPayments),
+        }));
+      }, 20);
+      return () => clearInterval(interval);
+    }
+  }, [dashboardData]);
+
   const stats = [
     {
       title: 'Total Students',
-      value: dashboardData.stats.totalStudents.toString(),
+      value: animatedStats.students.toString(),
       icon: <GraduationCap className="h-4 w-4 text-primary" />,
       description: 'Last 30 days',
       trend: dashboardData.stats.studentsTrend,
@@ -120,24 +144,24 @@ const AdminDashboard = () => {
     },
     {
       title: 'Batches',
-      value: dashboardData.batches.length.toString(),
+      value: animatedStats.batches.toString(),
       icon: <CalendarDays className="h-4 w-4 text-primary" />,
     },
     {
       title: 'Staff Members',
-      value: dashboardData.stats.staffMembers.toString(),
+      value: animatedStats.staffMembers.toString(),
       icon: <Users className="h-4 w-4 text-primary" />,
     },
     {
       title: 'Total Fees Collected',
-      value: `$${dashboardData.stats.feesCollected.toLocaleString()}`,
+      value: `$${animatedStats.feesCollected.toLocaleString()}`,
       icon: <DollarSign className="h-4 w-4 text-primary" />,
       description: 'This month',
       trend: 5, // Could be dynamic from API
     },
     {
       title: 'Pending Payments',
-      value: `$${dashboardData.stats.pendingPayments.toLocaleString()}`,
+      value: `$${animatedStats.pendingPayments.toLocaleString()}`,
       icon: <DollarSign className="h-4 w-4 text-primary" />,
       description: `From ${dashboardData.stats.pendingStudents} students`,
     },
@@ -193,38 +217,30 @@ const AdminDashboard = () => {
           <CardContent>
             <div style={{ height: '250px' }}>
               <ResponsiveContainer width="100%" height="100%">
-<PieChart>
-  <Pie
-    data={dashboardData.departmentStudentData}
-    cx="50%"
-    cy="50%"
-    outerRadius={80}
-    fill="#8884d8"
-    dataKey="value"
-    // Remove the label prop entirely
-  >
-    {dashboardData.departmentStudentData.map((entry, index) => (
-      <Cell key={`cell-${index}`} fill={entry.color} />
-    ))}
-  </Pie>
-  <Tooltip 
-    formatter={(value, name) => [`${value} students`, name]}
-    labelFormatter={() => ''}
-  />
-  <Legend 
-    verticalAlign="bottom" 
-    height={60}
-    wrapperStyle={{ fontSize: '12px' }}
-    formatter={(value, entry) => (
-      <span style={{ color: entry.color }}>
-        {value}: {entry.payload.value} ({((entry.payload.value / dashboardData.stats.totalStudents) * 100).toFixed(1)}%)
-      </span>
-    )}
-  />
-</PieChart>
+                <PieChart>
+                  <Pie
+                    data={transformedDepartmentData.slice(0, 3)}
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={80}
+                    fill="#8884d8"
+                    dataKey="data"
+                    label={({ key, percent }) => `${key} ${(percent * 100).toFixed(0)}%`}
+                  >
+                    {transformedDepartmentData.slice(0, 3).map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color || colorScheme[index % colorScheme.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
+          <div className="flex justify-center p-4 border-t border-border/50">
+            <Link to="/departments">
+              <Button variant="outline" size="sm">See All Departments</Button>
+            </Link>
+          </div>
         </Card>
 
         <Card className="col-span-1">
@@ -317,7 +333,7 @@ const AdminDashboard = () => {
           <CardContent>
             <div className="space-y-4">
               {dashboardData.departments.length > 0 ? (
-                dashboardData.departments.slice(0, 5).map((dept) => (
+                dashboardData.departments.slice(0, 3).map((dept) => (
                   <div
                     key={dept._id}
                     className="flex items-center justify-between border-b pb-2"
@@ -343,6 +359,11 @@ const AdminDashboard = () => {
               )}
             </div>
           </CardContent>
+          <div className="flex justify-center p-4 border-t border-border/50">
+            <Link to="/departments">
+              <Button variant="outline" size="sm">See All Departments</Button>
+            </Link>
+          </div>
         </Card>
 
         <Card className="col-span-1">
@@ -353,7 +374,7 @@ const AdminDashboard = () => {
           <CardContent>
             <div className="space-y-4">
               {dashboardData.batches.length > 0 ? (
-                dashboardData.batches.slice(0, 5).map((batch) => (
+                dashboardData.batches.slice(0, 3).map((batch) => (
                   <div
                     key={batch._id}
                     className="flex items-center justify-between border-b pb-2"
@@ -378,6 +399,11 @@ const AdminDashboard = () => {
               )}
             </div>
           </CardContent>
+          <div className="flex justify-center p-4 border-t border-border/50">
+            <Link to="/batches">
+              <Button variant="outline" size="sm">See All Batches</Button>
+            </Link>
+          </div>
         </Card>
       </div>
     </MainLayout>

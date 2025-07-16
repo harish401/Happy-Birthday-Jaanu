@@ -17,6 +17,10 @@ import {
   SortDesc,
   Video,
   Clock,
+  School,
+  BookOpen,
+  Users,
+  Layers,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
@@ -26,6 +30,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter,
 } from '@/components/ui/card';
 import {
   Dialog,
@@ -54,12 +59,23 @@ import {
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
 import Vimeo from '@u-wave/react-vimeo';
 import classroomService from '@/lib/classroomService';
 import { cn } from '@/lib/utils';
 import ScheduleClassDialog from './ScheduleClass';
 
-// Enhanced Video Selector Component
 const EnhancedVideoSelector = ({ 
   open, 
   onOpenChange, 
@@ -420,7 +436,7 @@ const EnhancedVideoSelector = ({
           <Button
             onClick={handleSubmit}
             disabled={!selectedVideo || isSubmitting}
-            className="bg-primary-600 hover:bg-primary-700"
+            className="bg-primary hover:bg-secondary"
           >
             {isSubmitting ? (
               <>
@@ -436,7 +452,6 @@ const EnhancedVideoSelector = ({
     </Dialog>
   );
 };
-
 const Classrooms = () => {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -464,6 +479,13 @@ const Classrooms = () => {
   const [videoPage, setVideoPage] = useState(1);
   const [hasMoreVideos, setHasMoreVideos] = useState(true);
   const [isLoadingMoreVideos, setIsLoadingMoreVideos] = useState(false);
+  
+  // New state for filters and search
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedBatch, setSelectedBatch] = useState('all');
+  const [selectedDepartment, setSelectedDepartment] = useState('all');
+  const [viewMode, setViewMode] = useState('cards'); // 'cards', 'list', or 'table'
+  const [activeTab, setActiveTab] = useState('all');
 
   // Fetch departments, batches, and classrooms
   useEffect(() => {
@@ -558,6 +580,76 @@ const Classrooms = () => {
     
     setGroupedClassrooms(grouped);
   };
+
+  // Filter classrooms based on search term, batch, and department
+  const filteredClassrooms = useMemo(() => {
+    let filtered = [...classrooms];
+    
+    // Filter by search term
+    if (searchTerm.trim()) {
+      const search = searchTerm.toLowerCase();
+      filtered = filtered.filter(classroom => 
+        classroom.name.toLowerCase().includes(search) ||
+        classroom.department?.name.toLowerCase().includes(search) ||
+        classroom.batch?.year.toString().includes(search) ||
+        classroom.videos.some(video => video.title.toLowerCase().includes(search))
+      );
+    }
+    
+    // Filter by batch
+    if (selectedBatch !== 'all') {
+      filtered = filtered.filter(classroom => classroom.batch?._id === selectedBatch);
+    }
+    
+    // Filter by department
+    if (selectedDepartment !== 'all') {
+      filtered = filtered.filter(classroom => classroom.department?._id === selectedDepartment);
+    }
+    
+    return filtered;
+  }, [classrooms, searchTerm, selectedBatch, selectedDepartment]);
+
+  // Group filtered classrooms
+  const filteredGroupedClassrooms = useMemo(() => {
+    const grouped = {};
+    
+    filteredClassrooms.forEach(classroom => {
+      const batchId = classroom.batch?._id || 'unknown';
+      const batchName = classroom.batch?.year || 'Unknown Batch';
+      const deptId = classroom.department?._id || 'unknown';
+      const deptName = classroom.department?.name || 'Unknown Department';
+      
+      if (!grouped[batchId]) {
+        grouped[batchId] = {
+          id: batchId,
+          name: batchName,
+          departments: {}
+        };
+      }
+      
+      if (!grouped[batchId].departments[deptId]) {
+        grouped[batchId].departments[deptId] = {
+          id: deptId,
+          name: deptName,
+          classrooms: []
+        };
+      }
+      
+      grouped[batchId].departments[deptId].classrooms.push(classroom);
+    });
+    
+    return grouped;
+  }, [filteredClassrooms]);
+
+  // Get stats for dashboard
+  const stats = useMemo(() => {
+    return {
+      totalClassrooms: classrooms.length,
+      totalBatches: Object.keys(groupedClassrooms).length,
+      totalDepartments: departments.length,
+      totalVideos: classrooms.reduce((sum, classroom) => sum + classroom.videos.length, 0)
+    };
+  }, [classrooms, groupedClassrooms, departments]);
 
   // Handle create classroom
   const handleCreateSubmit = async (e) => {
@@ -666,25 +758,355 @@ const Classrooms = () => {
     setIsScheduleDialogOpen(true);
   };
 
+  // Reset filters
+  const resetFilters = () => {
+    setSearchTerm('');
+    setSelectedBatch('all');
+    setSelectedDepartment('all');
+  };
+
+  // Render classroom cards
+  const renderClassroomCard = (classroom) => (
+    <Card key={classroom._id} className="h-full transition-all hover:shadow-md">
+      <CardHeader className="pb-2">
+        <div className="flex justify-between items-start">
+          <div>
+            <CardTitle className="text-xl">{classroom.name}</CardTitle>
+            <CardDescription className="flex items-center gap-2 mt-1">
+              <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                {classroom.department?.name}
+              </Badge>
+              <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
+                {classroom.batch?.year}
+              </Badge>
+            </CardDescription>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-primary-600 text-primary-600 hover:bg-primary-50"
+            onClick={() => {
+              setSelectedClassroomId(classroom._id);
+              setIsAddVideoDialogOpen(true);
+            }}
+            disabled={vimeoVideos.length === 0}
+          >
+            <Plus className="h-4 w-4 mr-1" />
+            Add Video
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="text-sm text-gray-500 mb-2">
+          {classroom.videos.length} video{classroom.videos.length !== 1 ? 's' : ''}
+        </div>
+        {classroom.videos.length === 0 ? (
+          <div className="text-center py-6 text-gray-500 bg-gray-50 rounded-md">
+            No videos
+            </div>
+        ) : (
+          <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+            {classroom.videos.map(video => (
+              <div key={video._id} className="flex justify-between items-center p-2 bg-gray-50 rounded-md hover:bg-gray-100">
+                <div className="truncate flex-1">{video.title}</div>
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-primary-600"
+                    onClick={() => handlePlayVideo(video)}
+                  >
+                    <Play className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-blue-600"
+                    onClick={() => handleScheduleVideo(video, classroom._id)}
+                  >
+                    <Calendar className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-red-600"
+                    onClick={() => handleRemoveVideo(classroom._id, video.videoId)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  // Render classroom list item
+  const renderClassroomListItem = (classroom) => (
+    <div key={classroom._id} className="border rounded-md p-4 hover:shadow-sm transition-all">
+      <div className="flex justify-between items-center">
+        <div>
+          <h3 className="font-medium text-lg">{classroom.name}</h3>
+          <div className="flex items-center gap-2 mt-1">
+            <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+              {classroom.department?.name}
+            </Badge>
+            <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
+              {classroom.batch?.year}
+            </Badge>
+            <span className="text-sm text-gray-500">
+              {classroom.videos.length} video{classroom.videos.length !== 1 ? 's' : ''}
+            </span>
+          </div>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="border-primary-600 text-primary-600 hover:bg-primary-50"
+          onClick={() => {
+            setSelectedClassroomId(classroom._id);
+            setIsAddVideoDialogOpen(true);
+          }}
+          disabled={vimeoVideos.length === 0}
+        >
+          <Plus className="h-4 w-4 mr-1" />
+          Add Video
+        </Button>
+      </div>
+      
+      {classroom.videos.length > 0 && (
+        <div className="mt-4">
+          <h4 className="text-sm font-medium mb-2">Videos</h4>
+          <div className="space-y-2">
+            {classroom.videos.map(video => (
+              <div key={video._id} className="flex justify-between items-center p-2 bg-gray-50 rounded-md hover:bg-gray-100">
+                <div className="truncate flex-1">{video.title}</div>
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-primary-600"
+                    onClick={() => handlePlayVideo(video)}
+                  >
+                    <Play className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-blue-600"
+                    onClick={() => handleScheduleVideo(video, classroom._id)}
+                  >
+                    <Calendar className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-red-600"
+                    onClick={() => handleRemoveVideo(classroom._id, video.videoId)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <MainLayout requiredRole="admin">
-      <div className="mb-6 flex justify-between items-center">
-        <h1 className="text-3xl font-heading font-bold">Classrooms</h1>
-        <Button
-          className="bg-primary hover:bg-primary-700 text-white"
-          onClick={() => setIsCreateDialogOpen(true)}
-          disabled={departments.length === 0 || batches.length === 0}
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          Create Classroom
-        </Button>
+      <div className="mb-6">
+        <h1 className="text-3xl font-heading font-bold">Classroom Management</h1>
+        <p className="text-gray-500 mt-1">Manage your classrooms, videos, and schedules</p>
+      </div>
+
+      {/* Dashboard Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-blue-600 text-sm font-medium">Total Classrooms</p>
+                <h3 className="text-3xl font-bold mt-1">{stats.totalClassrooms}</h3>
+              </div>
+              <div className="h-12 w-12 bg-blue-500 rounded-full flex items-center justify-center text-white">
+                <School className="h-6 w-6" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-purple-600 text-sm font-medium">Total Batches</p>
+                <h3 className="text-3xl font-bold mt-1">{stats.totalBatches}</h3>
+              </div>
+              <div className="h-12 w-12 bg-purple-500 rounded-full flex items-center justify-center text-white">
+                <Users className="h-6 w-6" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-green-600 text-sm font-medium">Total Departments</p>
+                <h3 className="text-3xl font-bold mt-1">{stats.totalDepartments}</h3>
+              </div>
+              <div className="h-12 w-12 bg-green-500 rounded-full flex items-center justify-center text-white">
+                <BookOpen className="h-6 w-6" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card className="bg-gradient-to-br from-amber-50 to-amber-100 border-amber-200">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-amber-600 text-sm font-medium">Total Videos</p>
+                <h3 className="text-3xl font-bold mt-1">{stats.totalVideos}</h3>
+              </div>
+              <div className="h-12 w-12 bg-amber-500 rounded-full flex items-center justify-center text-white">
+                <Video className="h-6 w-6" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filters and Actions */}
+      <div className="bg-white rounded-lg border shadow-sm p-4 mb-6">
+        <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between mb-4">
+          <div className="flex-1 w-full md:w-auto">
+            <div className="relative">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+              <Input
+                placeholder="Search classrooms, departments, or videos..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10 w-full"
+              />
+              {searchTerm && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="absolute right-2 top-2 h-6 w-6 p-0"
+                  onClick={() => setSearchTerm('')}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          </div>
+          
+          <div className="flex flex-wrap gap-2 w-full md:w-auto">
+            <Select value={selectedBatch} onValueChange={setSelectedBatch}>
+              <SelectTrigger className="w-full md:w-40">
+                <SelectValue placeholder="All Batches" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Batches</SelectItem>
+                {batches.map(batch => (
+                  <SelectItem key={batch._id} value={batch._id}>
+                    {batch.year}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            
+            <Select value={selectedDepartment} onValueChange={setSelectedDepartment}>
+              <SelectTrigger className="w-full md:w-48">
+                <SelectValue placeholder="All Departments" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Departments</SelectItem>
+                {departments.map(dept => (
+                  <SelectItem key={dept._id} value={dept._id}>
+                    {dept.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            
+            <div className="flex border rounded-md">
+              <Button
+                variant={viewMode === 'cards' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setViewMode('cards')}
+                className="rounded-r-none"
+              >
+                <Grid className="h-4 w-4" />
+              </Button>
+              <Button
+                variant={viewMode === 'list' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setViewMode('list')}
+                className="rounded-l-none rounded-r-none"
+              >
+                <List className="h-4 w-4" />
+              </Button>
+              <Button
+                variant={viewMode === 'table' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setViewMode('table')}
+                className="rounded-l-none"
+              >
+                <Layers className="h-4 w-4" />
+              </Button>
+            </div>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={resetFilters}
+              disabled={!searchTerm && selectedBatch === 'all' && selectedDepartment === 'all'}
+            >
+              <X className="h-4 w-4 mr-1" />
+              Reset
+            </Button>
+            
+            <Button
+              className="bg-primary hover:bg-primary-700 text-white ml-auto"
+              onClick={() => setIsCreateDialogOpen(true)}
+              disabled={departments.length === 0 || batches.length === 0}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create Classroom
+            </Button>
+          </div>
+        </div>
+        
+        {(searchTerm || selectedBatch !== 'all' || selectedDepartment !== 'all') && (
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <Filter className="h-4 w-4" />
+            <span>
+              Showing {filteredClassrooms.length} of {classrooms.length} classrooms
+              {searchTerm && <span className="ml-1">matching "{searchTerm}"</span>}
+              {selectedBatch !== 'all' && (
+                <span className="ml-1">in batch {batches.find(b => b._id === selectedBatch)?.year}</span>
+              )}
+              {selectedDepartment !== 'all' && (
+                <span className="ml-1">in {departments.find(d => d._id === selectedDepartment)?.name} department</span>
+              )}
+            </span>
+          </div>
+        )}
       </div>
 
       {isLoading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-12 w-12 animate-spin text-primary-600" />
         </div>
-      ) : Object.keys(groupedClassrooms).length === 0 ? (
+      ) : filteredClassrooms.length === 0 ? (
         <Card className="border border-gray-200 shadow-sm">
           <CardContent className="flex flex-col items-center justify-center py-12">
             <p className="text-lg text-gray-500 mb-4">No classrooms found</p>
@@ -699,126 +1121,162 @@ const Classrooms = () => {
         </Card>
       ) : (
         <div className="space-y-6">
-          {Object.values(groupedClassrooms).map(batch => (
-            <Card key={batch.id} className="border border-gray-200 shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-2xl flex items-center">
-                  <span className="mr-2">Batch: {batch.name}</span>
-                  <Badge variant="outline" className="text-sm font-normal ml-2">
-                    {Object.keys(batch.departments).length} departments
-                  </Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {Object.values(batch.departments).map(dept => {
-                  const sectionKey = `${batch.id}-${dept.id}`;
-                  const isExpanded = expandedSections[sectionKey] !== false;
+          <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="mb-4">
+              <TabsTrigger value="all">All Classrooms</TabsTrigger>
+              <TabsTrigger value="byBatch">By Batch</TabsTrigger>
+              <TabsTrigger value="byDepartment">By Department</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="all">
+              {viewMode === 'cards' ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredClassrooms.map(classroom => renderClassroomCard(classroom))}
+                </div>
+              ) : viewMode === 'list' ? (
+                <div className="space-y-4">
+                  {filteredClassrooms.map(classroom => renderClassroomListItem(classroom))}
+                </div>
+              ) : (
+                <Card>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Department</TableHead>
+                        <TableHead>Batch</TableHead>
+                        <TableHead>Videos</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredClassrooms.map(classroom => (
+                        <TableRow key={classroom._id}>
+                          <TableCell className="font-medium">{classroom.name}</TableCell>
+                          <TableCell>{classroom.department?.name}</TableCell>
+                          <TableCell>{classroom.batch?.year}</TableCell>
+                          <TableCell>{classroom.videos.length}</TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="border-primary-600 text-primary-600 hover:bg-primary-50"
+                                onClick={() => {
+                                  setSelectedClassroomId(classroom._id);
+                                  setIsAddVideoDialogOpen(true);
+                                }}
+                                disabled={vimeoVideos.length === 0}
+                              >
+                                <Plus className="h-4 w-4 mr-1" />
+                                Add Video
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                onClick={() => {
+                                  // Handle delete classroom (not implemented in original code)
+                                  toast({
+                                    title: "Not implemented",
+                                    description: "Delete classroom functionality not implemented",
+                                  });
+                                }}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </Card>
+              )}
+            </TabsContent>
+            
+            <TabsContent value="byBatch">
+              <Accordion type="multiple" defaultValue={Object.keys(filteredGroupedClassrooms)}>
+                {Object.values(filteredGroupedClassrooms).map(batch => (
+                  <AccordionItem key={batch.id} value={batch.id}>
+                    <AccordionTrigger className="hover:bg-gray-50 px-4 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <Users className="h-5 w-5 text-purple-600" />
+                        <span>Batch: {batch.name}</span>
+                        <Badge className="ml-2 bg-purple-100 text-purple-800 hover:bg-purple-200">
+                          {Object.values(batch.departments).reduce(
+                            (sum, dept) => sum + dept.classrooms.length, 0
+                          )} classrooms
+                        </Badge>
+                      </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="px-4">
+                      <div className="pl-6 border-l-2 border-gray-200 space-y-6 mt-2">
+                        {Object.values(batch.departments).map(dept => (
+                          <div key={dept.id} className="pt-2">
+                            <div className="flex items-center gap-2 mb-3">
+                              <BookOpen className="h-5 w-5 text-blue-600" />
+                              <h3 className="text-lg font-medium">{dept.name}</h3>
+                              <Badge className="ml-1 bg-blue-100 text-blue-800 hover:bg-blue-200">
+                                {dept.classrooms.length} classroom{dept.classrooms.length !== 1 ? 's' : ''}
+                              </Badge>
+                            </div>
+                            
+                            {viewMode === 'cards' ? (
+                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pl-7">
+                                {dept.classrooms.map(classroom => renderClassroomCard(classroom))}
+                              </div>
+                            ) : (
+                              <div className="space-y-4 pl-7">
+                                {dept.classrooms.map(classroom => renderClassroomListItem(classroom))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </TabsContent>
+            
+            <TabsContent value="byDepartment">
+              <div className="space-y-6">
+                {departments.map(department => {
+                  const deptClassrooms = filteredClassrooms.filter(
+                    classroom => classroom.department?._id === department._id
+                  );
+                  
+                  if (deptClassrooms.length === 0) return null;
                   
                   return (
-                    <div key={dept.id} className="border rounded-lg">
-                      <div
-                        className="flex items-center justify-between p-4 bg-gray-50 rounded-t-lg cursor-pointer hover:bg-gray-100 transition-colors"
-                        onClick={() => toggleSection(batch.id, dept.id)}
-                      >
-                        <div className="flex items-center">
-                          {isExpanded ? (
-                            <ChevronDown className="h-5 w-5 text-gray-500 mr-2" />
-                          ) : (
-                            <ChevronRight className="h-5 w-5 text-gray-500 mr-2" />
-                          )}
-                          <h3 className="text-lg font-medium">{dept.name}</h3>
-                          <Badge className="ml-3 bg-primary-100 text-primary-800 hover:bg-primary-200">
-                            {dept.classrooms.length} classroom{dept.classrooms.length !== 1 ? 's' : ''}
+                    <Card key={department._id} className="border border-gray-200 shadow-sm">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-xl flex items-center">
+                          <BookOpen className="h-5 w-5 text-blue-600 mr-2" />
+                          <span>{department.name}</span>
+                          <Badge className="ml-3 bg-blue-100 text-blue-800 hover:bg-blue-200">
+                            {deptClassrooms.length} classroom{deptClassrooms.length !== 1 ? 's' : ''}
                           </Badge>
-                        </div>
-                      </div>
-                      
-                      {isExpanded && (
-                        <div className="p-4">
-                          {dept.classrooms.map(classroom => (
-                            <Card key={classroom._id} className="mb-4 border-gray-200">
-                              <CardHeader className="pb-2">
-                                <div className="flex justify-between items-center">
-                                  <CardTitle className="text-xl">{classroom.name}</CardTitle>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="border-primary-600 text-primary-600 hover:bg-primary-50"
-                                    onClick={() => {
-                                      setSelectedClassroomId(classroom._id);
-                                      setIsAddVideoDialogOpen(true);
-                                    }}
-                                    disabled={vimeoVideos.length === 0}
-                                  >
-                                    <Plus className="h-4 w-4 mr-1" />
-                                    Add Video
-                                  </Button>
-                                </div>
-                              </CardHeader>
-                              <CardContent>
-                                {classroom.videos.length === 0 ? (
-                                  <div className="text-center py-6 text-gray-500">
-                                    No videos added yet
-                                  </div>
-                                ) : (
-                                  <Table>
-                                    <TableHeader>
-                                      <TableRow>
-                                        <TableHead>Title</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
-                                      </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                      {classroom.videos.map(video => (
-                                        <TableRow key={video._id}>
-                                          <TableCell>{video.title}</TableCell>
-                                          <TableCell className="text-right">
-                                            <div className="flex justify-end gap-2">
-                                              <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="text-primary-600 hover:text-primary-700"
-                                                onClick={() => handlePlayVideo(video)}
-                                              >
-                                                <Play className="h-4 w-4 mr-1" />
-                                                Play
-                                              </Button>
-                                              <Button
-                                                variant="outline"
-                                                size="sm"
-                                                className="text-blue-600 hover:text-blue-700"
-                                                onClick={() => handleScheduleVideo(video, classroom._id)}
-                                              >
-                                                <Calendar className="h-4 w-4 mr-1" />
-                                                Schedule
-                                              </Button>
-                                              <Button
-                                                variant="destructive"
-                                                size="sm"
-                                                className="bg-red-600 hover:bg-red-700 text-white"
-                                                onClick={() => handleRemoveVideo(classroom._id, video.videoId)}
-                                              >
-                                                <Trash2 className="h-4 w-4 mr-1" />
-                                                Remove
-                                              </Button>
-                                            </div>
-                                          </TableCell>
-                                        </TableRow>
-                                      ))}
-                                    </TableBody>
-                                  </Table>
-                                )}
-                              </CardContent>
-                            </Card>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        {viewMode === 'cards' ? (
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {deptClassrooms.map(classroom => renderClassroomCard(classroom))}
+                          </div>
+                        ) : (
+                          <div className="space-y-4">
+                            {deptClassrooms.map(classroom => renderClassroomListItem(classroom))}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
                   );
                 })}
-              </CardContent>
-            </Card>
-          ))}
+              </div>
+            </TabsContent>
+          </Tabs>
         </div>
       )}
 
@@ -913,15 +1371,12 @@ const Classrooms = () => {
       <EnhancedVideoSelector
         open={isAddVideoDialogOpen}
         onOpenChange={setIsAddVideoDialogOpen}
-        onVideoSelect={() => {}} // Not used since we handle submission directly
-        selectedVideoId={null} // Not needed since we track selection internally
         vimeoVideos={vimeoVideos}
         onLoadMore={handleLoadMoreVideos}
         hasMore={hasMoreVideos}
         isLoadingMore={isLoadingMoreVideos}
         classroomId={selectedClassroomId}
         onSubmit={handleAddVideoSubmit}
-        
       />
 
       {/* Play Video Dialog */}

@@ -13,8 +13,13 @@ import {
   Menu,
   X,
   Mail,
-  FileText
+  FileText,
+
 } from 'lucide-react';
+import { FileQuestionIcon,LucideFileQuestion, PaperclipIcon } from 'lucide-react';
+import { RecycleIcon } from 'lucide-react';
+
+
 
 const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleSidebar }) => {
   const location = useLocation();
@@ -65,6 +70,18 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
       requiredRole: 'student',
     },
     {
+      title:'Questions',
+      href: '/create-question',
+      icon: <FileQuestionIcon className="h-5 w-5" />,
+      requiredRole: 'admin',
+    },
+    {
+      title:'Question Paper',
+      href: '/create-question-paper',
+      icon: <PaperclipIcon className="h-5 w-5" />,
+      requiredRole: 'admin',
+    },
+    {
       title: 'Staff',
       href: '/staff',
       icon: <Users className="h-5 w-5" />,
@@ -86,6 +103,13 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
       title: 'Enquiries',
       href: '/admin-enquiries',
       icon: <Mail className="h-5 w-5" />,
+      requiredRole: 'admin',
+    },
+    {
+      title: 'Recycle Bin',
+      href: '/recycle-bin',
+      
+      icon: <RecycleIcon className="h-5 w-5" />,
       requiredRole: 'admin',
     },
     {
