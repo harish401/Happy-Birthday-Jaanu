@@ -442,7 +442,8 @@ const ManageQuestionPapers = () => {
 
   const handleDownloadPaper = async (paperId) => {
     try {
-      window.open(`${'http://localhost:3000'}/question-papers/${paperId}/download`, '_blank');
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+      window.open(`${API_URL}/question-papers/${paperId}/download`, '_blank');
       toast({
         title: 'Success',
         description: 'Downloading question paper as PDF',

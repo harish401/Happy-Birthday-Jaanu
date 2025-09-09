@@ -283,8 +283,17 @@ const ManageExamSchedules = () => {
       schedulingType: type,
       batches: [],
       specificStudents: [],
+      questionPaper: '', // Reset question paper when changing scheduling type
     });
     setSelectedBatchStudents([]);
+    
+    // Reset question papers to department-based filtering
+    if (newSchedule.department) {
+      const filteredPapers = questionPapers.filter(
+        paper => paper.departmentId === newSchedule.department
+      );
+      setFilteredQuestionPapers(filteredPapers);
+    }
   };
 
   const handleBatchSelection = (batchId, isForNewSchedule = true) => {
@@ -293,6 +302,17 @@ const ManageExamSchedules = () => {
     }
     if (batchId) {
       fetchStudentsByBatch(batchId);
+      
+      // For specific student scheduling, update question papers based on batch department
+      if (newSchedule.schedulingType === 'specific') {
+        const selectedBatch = batches.find(batch => batch._id === batchId);
+        if (selectedBatch && selectedBatch.departmentId) {
+          const filteredPapers = questionPapers.filter(
+            paper => paper.departmentId === selectedBatch.departmentId
+          );
+          setFilteredQuestionPapers(filteredPapers);
+        }
+      }
     } else {
       setSelectedBatchStudents([]);
     }
@@ -304,14 +324,49 @@ const ManageExamSchedules = () => {
       : newSchedule.specificStudents.filter(id => id !== studentId);
     
     setNewSchedule({ ...newSchedule, specificStudents: updatedStudents });
+    
+    // Update question papers based on selected students' departments
+    updateQuestionPapersForSelectedStudents(updatedStudents);
   };
 
   const handleSelectAllStudents = (checked) => {
     const filteredStudentIds = getFilteredStudents().map(student => student._id);
+    const updatedStudents = checked ? filteredStudentIds : [];
+    
     setNewSchedule({ 
       ...newSchedule, 
-      specificStudents: checked ? filteredStudentIds : []
+      specificStudents: updatedStudents
     });
+    
+    // Update question papers based on selected students' departments
+    updateQuestionPapersForSelectedStudents(updatedStudents);
+  };
+
+  const updateQuestionPapersForSelectedStudents = (selectedStudentIds) => {
+    if (newSchedule.schedulingType === 'specific' && selectedStudentIds.length > 0) {
+      // Get departments of selected students
+      const selectedStudents = students.filter(student => 
+        selectedStudentIds.includes(student._id)
+      );
+      
+      const studentDepartments = [...new Set(
+        selectedStudents.map(student => student.departmentId).filter(Boolean)
+      )];
+      
+      // Filter question papers to only show papers from departments of selected students
+      if (studentDepartments.length > 0) {
+        const filteredPapers = questionPapers.filter(
+          paper => studentDepartments.includes(paper.departmentId)
+        );
+        setFilteredQuestionPapers(filteredPapers);
+      } else {
+        // If no students selected or no department info, show all papers from selected department
+        const filteredPapers = questionPapers.filter(
+          paper => paper.departmentId === newSchedule.department
+        );
+        setFilteredQuestionPapers(filteredPapers);
+      }
+    }
   };
 
   const getFilteredStudents = () => {

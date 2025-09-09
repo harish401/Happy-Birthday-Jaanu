@@ -83,6 +83,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
+// Resolve image URL (handles relative paths coming from backend)
+const API_BASE = import.meta.env.VITE_API_URL;
+const getImageSrc = (url) => {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  return API_BASE ? `${API_BASE}${url}` : url;
+};
+
 const ITEMS_PER_PAGE = 25;
 
 const EnhancedQuestionDialog = ({
@@ -729,12 +737,22 @@ const EnhancedQuestionDialog = ({
                             </div>
                             
                             <div className="flex-1">
-                            <label
-                                htmlFor={`grid-question-${question._id}`}
-                                className="block text-sm cursor-pointer mb-2 line-clamp-3"
-                              >
-                                {question.text}
-                              </label>
+                              <label
+                                  htmlFor={`grid-question-${question._id}`}
+                                  className="block text-sm cursor-pointer mb-2 line-clamp-3"
+                                >
+                                  {question.text}
+                                </label>
+                                {question.questionType === 'simple' && question.imageUrl && (
+                                  <div className="mb-2">
+                                    <img
+                                      src={getImageSrc(question.imageUrl)}
+                                      alt="Question"
+                                      className="max-h-32 rounded border"
+                                      loading="lazy"
+                                    />
+                                  </div>
+                                )}
                               
                               {question.topic && (
                                 <Badge variant="outline" className="text-xs mb-2">
@@ -801,6 +819,16 @@ const EnhancedQuestionDialog = ({
                               >
                                 {question.text}
                               </label>
+                              {question.questionType === 'simple' && question.imageUrl && (
+                                <div className="mt-1">
+                                  <img
+                                    src={getImageSrc(question.imageUrl)}
+                                    alt="Question"
+                                    className="h-12 w-auto rounded border"
+                                    loading="lazy"
+                                  />
+                                </div>
+                              )}
                             </div>
                             
                             <div className="flex items-center gap-2 flex-shrink-0">
@@ -897,6 +925,17 @@ const EnhancedQuestionDialog = ({
                                     </Button>
                                   </div>
                                 </div>
+
+                                {question.questionType === 'simple' && question.imageUrl && (
+                                  <div className="mb-2">
+                                    <img
+                                      src={getImageSrc(question.imageUrl)}
+                                      alt="Question"
+                                      className="max-h-40 rounded border"
+                                      loading="lazy"
+                                    />
+                                  </div>
+                                )}
                                 
                                 <div className="flex items-center gap-2 mb-2 flex-wrap">
                                   {question.topic && (

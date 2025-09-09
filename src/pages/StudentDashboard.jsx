@@ -21,6 +21,7 @@ import { useToast } from '@/components/ui/use-toast';
 import dashboardService from '@/lib/dashboardService';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
+import BatchMessages from '@/components/BatchMessages';
 
 const StatCard = ({ title, value, icon, description, progress }) => (
   <Card className="transition-all hover:shadow-md">
@@ -159,6 +160,22 @@ const StudentDashboard = () => {
         {stats.map((stat, index) => (
           <StatCard key={index} {...stat} />
         ))}
+      </div>
+
+      {/* Batch Messages Section */}
+      <div className="mt-8">
+        {console.log('StudentDashboard - Rendering BatchMessages with:', {
+          studentId: user?._id,
+          batchId: user?.batch || dashboardData.stats.batchId,
+          token: !!localStorage.getItem('token'),
+          user: user
+        })}
+        <BatchMessages 
+          studentId={user?._id}
+          batchId={user?.batch || dashboardData.stats.batchId}
+          token={localStorage.getItem('token')}
+          className="mb-6"
+        />
       </div>
 
       <div className="grid gap-6 mt-8 lg:grid-cols-2">

@@ -400,7 +400,7 @@ const Header = ({ toggleMobileSidebar }) => {
     }
 
     if (user?.role === 'admin' || user?.role === 'student') {
-      enquirySocket = io(`http://localhost:3000/enquiries`, {
+      enquirySocket = io(`https://unique-mentors-backend-668774716971.asia-south1.run.app/enquiries`, {
         reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
@@ -474,7 +474,7 @@ const Header = ({ toggleMobileSidebar }) => {
     }
 
     if (user?.role === 'student' && user?._id) {
-      classroomSocket = io(`http://localhost:3000`, {
+      classroomSocket = io(`https://unique-mentors-backend-668774716971.asia-south1.run.app`, {
         reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,

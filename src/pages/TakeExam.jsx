@@ -1465,6 +1465,7 @@ const TakeExam = () => {
                             </span>
                           </div>
                           <p className="text-sm text-gray-600 line-clamp-2">{markedQ.text}</p>
+                        
                         </div>
                       ))
                     )}
@@ -1563,6 +1564,11 @@ const TakeExam = () => {
                     <p className="text-sm text-gray-700">{currentQuestion.clinicalScenario}</p>
                   </div>
                 )}
+                {currentQuestion?.imageUrl &&(
+   <img src={`https://unique-mentors-backend-262670566314.asia-south1.run.app${currentQuestion?.imageUrl}`} className="w-full h-40" />
+                )}
+            
+
                 <p className="text-lg font-medium mt-4">{currentQuestion.text}</p>
               </CardHeader>
               <CardContent>

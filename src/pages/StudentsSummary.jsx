@@ -5,7 +5,7 @@ import studentService from '@/lib/studentService';
 import examService from '@/lib/examService';
 import departmentService from '@/lib/departmentService';
 import classroomService from '@/lib/classroomService';
-import { Loader2, ArrowLeft, CheckCircle, XCircle, Clock, CreditCard, Calendar, AlertCircle, DollarSign, Plus, FileText, Film,Search } from 'lucide-react';
+import { Loader2, ArrowLeft, CheckCircle, XCircle, Clock, CreditCard, Calendar, AlertCircle, DollarSign, Plus, FileText, Film, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -18,7 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -57,6 +57,11 @@ const StudentsSummary = () => {
   const [isLoadingMoreVideos, setIsLoadingMoreVideos] = useState(false);
   const [hasMoreVideos, setHasMoreVideos] = useState(true);
   const VIDEOS_PER_PAGE = 10;
+  
+  // State for exam deletion
+  const [isDeleteExamDialogOpen, setIsDeleteExamDialogOpen] = useState(false);
+  const [examToDelete, setExamToDelete] = useState(null);
+  const [isDeletingExam, setIsDeletingExam] = useState(false);
   
   // Filter videos based on search and pagination
   const filteredVideos = useMemo(() => {
@@ -274,31 +279,56 @@ const StudentsSummary = () => {
     setIsLoadingExamResults(true);
     try {
       const examResults = [];
-      if (studentData.exams && Array.isArray(studentData.exams) && studentData.exams.length > 0) {
-        const scheduleDataArray = await examService.getExamSchedulesForStudent(studentData._id);
-        if (Array.isArray(scheduleDataArray)) {
-          for (const scheduleData of scheduleDataArray) {
-            try {
-              if (scheduleData.attemptId) {
+      console.log('Fetching exam schedules for student:', studentData._id);
+      
+      // Always try to fetch exam schedules for the student, regardless of studentData.exams
+      const scheduleDataArray = await examService.getExamSchedulesForStudent(studentData._id);
+      console.log('Exam schedules response:', scheduleDataArray);
+      
+      if (Array.isArray(scheduleDataArray) && scheduleDataArray.length > 0) {
+        console.log(`Found ${scheduleDataArray.length} exam schedules`);
+        for (const scheduleData of scheduleDataArray) {
+          try {
+            if (scheduleData.attemptId) {
+              console.log('Fetching results for attempt:', scheduleData.attemptId);
+              try {
                 const resultData = await examService.getExamResults(scheduleData.attemptId);
+                console.log('Result data received:', resultData);
                 examResults.push({
                   schedule: scheduleData,
                   result: resultData,
                 });
-              } else {
+              } catch (resultError) {
+                console.error('Failed to fetch result data:', resultError);
                 examResults.push({
                   schedule: scheduleData,
                   result: null,
                 });
               }
-            } catch (examError) {
-              console.error(`Failed to fetch exam details for schedule ${scheduleData._id}:`, examError);
+            } else {
+              console.log('No attempt ID for schedule:', scheduleData._id);
+              examResults.push({
+                schedule: scheduleData,
+                result: null,
+              });
             }
+            console.log('Added exam to results, current length:', examResults.length);
+          } catch (examError) {
+            console.error(`Failed to fetch exam details for schedule ${scheduleData._id}:`, examError);
+            // Still add the schedule even if result fetch fails
+            examResults.push({
+              schedule: scheduleData,
+              result: null,
+            });
+            console.log('Added exam to results after error, current length:', examResults.length);
           }
-        } else {
-          console.error('Schedule data is not an array:', scheduleDataArray);
         }
+      } else {
+        console.log('No exam schedules found for student:', studentData._id);
       }
+      
+      console.log('Final exam results:', examResults);
+      console.log('Final exam results length:', examResults.length);
       setExamResults(examResults);
     } catch (error) {
       console.error('Failed to fetch exam results:', error);
@@ -441,6 +471,53 @@ const StudentsSummary = () => {
         description: `Failed to assign exam: ${error.message}`,
         variant: 'destructive',
       });
+    }
+  };
+
+  // Handle delete exam
+  const handleDeleteExam = (examData) => {
+    setExamToDelete(examData);
+    setIsDeleteExamDialogOpen(true);
+  };
+
+  // Confirm delete exam
+  const confirmDeleteExam = async () => {
+    if (!examToDelete) return;
+
+    try {
+      setIsDeletingExam(true);
+      
+      // Use delete API if exam hasn't been attempted, otherwise cancel
+      if (examToDelete.result) {
+        // If exam has results, use cancel instead of delete
+        await examService.cancelExamSchedule(examToDelete.schedule._id);
+        toast({
+          title: 'Success',
+          description: 'Exam has been cancelled successfully.',
+        });
+      } else {
+        // If no results, delete the schedule completely
+        await examService.deleteExamSchedule(examToDelete.schedule._id);
+        toast({
+          title: 'Success',
+          description: 'Exam schedule has been deleted successfully.',
+        });
+      }
+      
+      // Refresh exam results
+      await fetchExamResults(selectedStudentDetail);
+      
+      setIsDeleteExamDialogOpen(false);
+      setExamToDelete(null);
+    } catch (error) {
+      console.error('Failed to delete/cancel exam:', error);
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to delete exam. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsDeletingExam(false);
     }
   };
 
@@ -1063,11 +1140,21 @@ const StudentsSummary = () => {
                                   Duration: {examData.schedule.questionPaper?.duration || 0} minutes
                                 </CardDescription>
                               </div>
-                              <div className="text-right">
-                                {getStatusBadge(examData.schedule.status)}
-                                <p className="text-sm text-muted-foreground mt-1">
-                                  {new Date(examData.schedule.startTime).toLocaleString()}
-                                </p>
+                              <div className="flex items-center gap-2">
+                                <div className="text-right">
+                                  {getStatusBadge(examData.schedule.status)}
+                                  <p className="text-sm text-muted-foreground mt-1">
+                                    {new Date(examData.schedule.startTime).toLocaleString()}
+                                  </p>
+                                </div>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDeleteExam(examData)}
+                                  className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
                               </div>
                             </div>
                           </CardHeader>
@@ -1564,6 +1651,80 @@ const StudentsSummary = () => {
     </DialogFooter>
   </DialogContent>
 </Dialog>
+
+        {/* Delete Exam Confirmation Dialog */}
+        <Dialog open={isDeleteExamDialogOpen} onOpenChange={setIsDeleteExamDialogOpen}>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-red-600">
+                <AlertCircle className="h-5 w-5" />
+                {examToDelete?.result ? 'Cancel Exam' : 'Delete Exam'}
+              </DialogTitle>
+              <DialogDescription>
+                {examToDelete?.result 
+                  ? 'This exam has been attempted and will be cancelled. The results will be preserved but the exam will be marked as cancelled.'
+                  : 'This action cannot be undone. This will permanently delete the exam schedule.'
+                }
+              </DialogDescription>
+            </DialogHeader>
+            
+            {examToDelete && (
+              <div className="py-4">
+                <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                  <div className="space-y-2">
+                    <h4 className="font-medium text-red-900">
+                      {examToDelete.schedule.questionPaper?.title || 'Exam'}
+                    </h4>
+                    <p className="text-sm text-red-700">
+                      Scheduled: {new Date(examToDelete.schedule.startTime).toLocaleString()}
+                    </p>
+                    <p className="text-sm text-red-700">
+                      Duration: {examToDelete.schedule.questionPaper?.duration || 0} minutes
+                    </p>
+                    <div className="mt-2">
+                      {getStatusBadge(examToDelete.schedule.status)}
+                    </div>
+                    {examToDelete.result && (
+                      <div className="mt-3 p-2 bg-yellow-50 border border-yellow-200 rounded">
+                        <p className="text-xs text-yellow-800">
+                          <strong>Note:</strong> This exam has been completed with a score of {examToDelete.result.score}/{examToDelete.result.totalScore} ({examToDelete.result.percentage}%)
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            <DialogFooter className="gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setIsDeleteExamDialogOpen(false)}
+                disabled={isDeletingExam}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={confirmDeleteExam}
+                disabled={isDeletingExam}
+                className="gap-2"
+              >
+                {isDeletingExam ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {examToDelete?.result ? 'Cancelling...' : 'Deleting...'}
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="h-4 w-4" />
+                    {examToDelete?.result ? 'Cancel Exam' : 'Delete Exam'}
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </MainLayout>
   );

@@ -24,7 +24,12 @@ const studentService = {
     const response = await api.get(`/students/batch/${batchId}/payments`);
     return response.data;
   },
- getBatchPayments: async (params)=> {
+  // Delete a student by ID
+  deleteStudent: async (studentId) => {
+    const response = await api.delete(`/students/${studentId}`);
+    return response.data;
+  },
+  getBatchPayments: async (params)=> {
 
       const response = await api.get('/students/payments', { params });
       return response.data;

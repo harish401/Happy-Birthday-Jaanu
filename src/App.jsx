@@ -135,6 +135,7 @@ import CreateQuestionScreen from "./pages/Exams/ManageQuestion";
 import ManageQuestionPapers from "./pages/Exams/ManageQuestionPapers";
 import VideoPlayerPage from "./pages/Vc";
 import RecycleBin from "./pages/recycle/Recycle";
+import BatchMessaging from "./pages/BatchMessaging";
 
 
 const queryClient = new QueryClient();
@@ -176,6 +177,7 @@ const AppContent = () => {
         <Route path="/students/:studentId" element={<StudentsSummary />} />
         <Route path="/student/video/:classroomId/:videoId" element={<VideoPlayerPage/>} />
         <Route path="/recycle-bin" element={<RecycleBin />} />
+        <Route path="/batch-messaging" element={<BatchMessaging />} />
         {/* Catch-all route */}
         <Route path="*" element={<NotFound />} />
       </Routes>
@@ -202,3 +204,4 @@ const App = () => (
 );
 
 export default App;
+

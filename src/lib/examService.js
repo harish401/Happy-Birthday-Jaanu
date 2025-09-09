@@ -169,6 +169,40 @@ import api from './api';
 const examService = {
   // Questions
   async createQuestion(data) {
+    // If an image File/Blob is present, send as multipart/form-data
+    if (data && (data.image instanceof File || (typeof Blob !== 'undefined' && data.image instanceof Blob))) {
+      const form = new FormData();
+
+      // Required/basic fields
+      if (data.text) form.append('text', data.text);
+      if (data.questionType) form.append('questionType', data.questionType);
+
+      // Options: backend accepts newline/comma/pipe separated. Use newline-separated string for consistency.
+      if (Array.isArray(data.options)) {
+        form.append('options', data.options.join('\n'));
+      }
+
+      if (data.correctAnswer) form.append('correctAnswer', data.correctAnswer);
+      if (data.topic) form.append('topic', data.topic);
+      if (data.explanation) form.append('explanation', data.explanation);
+      if (data.difficulty) form.append('difficulty', data.difficulty);
+
+      // Optional fields
+      if (Array.isArray(data.tags) && data.tags.length) {
+        form.append('tags', data.tags.join(','));
+      }
+      if (data.clinicalScenario) form.append('clinicalScenario', data.clinicalScenario);
+
+      // Image file
+      form.append('image', data.image);
+
+      const response = await api.post('/questions', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return response.data;
+    }
+
+    // If no file but imageUrl is present, include as JSON
     const response = await api.post('/questions', data);
     return response.data;
   },

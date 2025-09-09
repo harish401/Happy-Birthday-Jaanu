@@ -146,6 +146,9 @@ const Students = () => {
   const [isExportingData, setIsExportingData] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [studentToDelete, setStudentToDelete] = useState(null);
+  const [isDeletingStudent, setIsDeletingStudent] = useState(false);
 
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -495,6 +498,41 @@ const Students = () => {
     });
     setSelectedStudent(student);
     setIsPaymentDialogOpen(true);
+  };
+
+  const handleDeleteStudent = (student) => {
+    setStudentToDelete(student);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteStudent = async () => {
+    if (!studentToDelete) return;
+
+    try {
+      setIsDeletingStudent(true);
+      await studentService.deleteStudent(studentToDelete._id);
+      
+      // Remove student from local state
+      setStudents(prev => prev.filter(s => s._id !== studentToDelete._id));
+      setFilteredStudents(prev => prev.filter(s => s._id !== studentToDelete._id));
+      
+      toast({
+        title: "Success",
+        description: `Student ${studentToDelete.name} has been deleted successfully.`,
+      });
+      
+      setDeleteDialogOpen(false);
+      setStudentToDelete(null);
+    } catch (error) {
+      console.error("Failed to delete student:", error);
+      toast({
+        title: "Error",
+        description: error.response?.data?.message || "Failed to delete student. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeletingStudent(false);
+    }
   };
 
   const handleInputChange = (e) => {
@@ -914,6 +952,19 @@ const Students = () => {
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent>Record Payment</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50" 
+                              onClick={() => handleDeleteStudent(student)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Delete Student</TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
                     </div>
@@ -3336,10 +3387,84 @@ const Students = () => {
              </form>
            </DialogContent>
          </Dialog>
+ 
+         {/* Delete Confirmation Dialog */}
+         <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+           <DialogContent className="sm:max-w-[425px]">
+             <DialogHeader>
+               <DialogTitle className="flex items-center gap-2 text-red-600">
+                 <AlertCircle className="h-5 w-5" />
+                 Delete Student
+               </DialogTitle>
+               <DialogDescription>
+                 This action cannot be undone. This will permanently delete the student profile and all associated data.
+               </DialogDescription>
+             </DialogHeader>
+             
+             {studentToDelete && (
+               <div className="py-4">
+                 <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                   <div className="flex items-center gap-3">
+                     <Avatar className="h-12 w-12">
+                       <AvatarImage src={studentToDelete.profilePhoto} />
+                       <AvatarFallback className="bg-red-100 text-red-600">
+                         {studentToDelete.name?.charAt(0)?.toUpperCase() || 'S'}
+                       </AvatarFallback>
+                     </Avatar>
+                     <div>
+                       <h4 className="font-medium text-red-900">{studentToDelete.name}</h4>
+                       <p className="text-sm text-red-700">{studentToDelete.email}</p>
+                       <p className="text-xs text-red-600">
+                         {studentToDelete.batch?.year} - {studentToDelete.department?.name || 'No Department'}
+                       </p>
+                     </div>
+                   </div>
+                 </div>
+                 
+                 <div className="mt-4 text-sm text-muted-foreground">
+                   <p className="font-medium mb-2">This will delete:</p>
+                   <ul className="list-disc list-inside space-y-1 text-xs">
+                     <li>Student profile and personal information</li>
+                     <li>Payment records and fee details</li>
+                     <li>Exam results and academic history</li>
+                     <li>All associated data and files</li>
+                   </ul>
+                 </div>
+               </div>
+             )}
+             
+             <DialogFooter className="gap-2">
+               <Button
+                 variant="outline"
+                 onClick={() => setDeleteDialogOpen(false)}
+                 disabled={isDeletingStudent}
+               >
+                 Cancel
+               </Button>
+               <Button
+                 variant="destructive"
+                 onClick={confirmDeleteStudent}
+                 disabled={isDeletingStudent}
+                 className="gap-2"
+               >
+                 {isDeletingStudent ? (
+                   <>
+                     <Loader2 className="h-4 w-4 animate-spin" />
+                     Deleting...
+                   </>
+                 ) : (
+                   <>
+                     <Trash2 className="h-4 w-4" />
+                     Delete Student
+                   </>
+                 )}
+               </Button>
+             </DialogFooter>
+           </DialogContent>
+         </Dialog>
        </div>
      </MainLayout>
    );
  };
  
  export default Students;
- 
