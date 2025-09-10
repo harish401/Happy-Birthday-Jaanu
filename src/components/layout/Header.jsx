@@ -353,7 +353,7 @@
 // export default Header;
 
 import React, { useState, useEffect } from 'react';
-import { Bell, Search, User, KeyRound, Settings, Menu } from 'lucide-react';
+import { Bell, Search, User, KeyRound, Settings, Menu, MessageSquare } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import io from 'socket.io-client';
@@ -400,7 +400,7 @@ const Header = ({ toggleMobileSidebar }) => {
     }
 
     if (user?.role === 'admin' || user?.role === 'student') {
-      enquirySocket = io(`https://unique-mentors-backend-668774716971.asia-south1.run.app/enquiries`, {
+      enquirySocket = io(`https://unique-mentors-backend-262670566314.asia-south1.run.app/enquiries`, {
         reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
@@ -474,7 +474,7 @@ const Header = ({ toggleMobileSidebar }) => {
     }
 
     if (user?.role === 'student' && user?._id) {
-      classroomSocket = io(`https://unique-mentors-backend-668774716971.asia-south1.run.app`, {
+      classroomSocket = io(`https://unique-mentors-backend-262670566314.asia-south1.run.app`, {
         reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
@@ -600,6 +600,18 @@ const Header = ({ toggleMobileSidebar }) => {
       </div>
 
       <div className="flex items-center gap-3">
+        {user?.role === 'admin' && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => navigate('/batch-messaging')}
+            className="relative hover:bg-primary/10"
+            title="Batch Messages"
+          >
+            <MessageSquare className="h-5 w-5 text-primary" />
+          </Button>
+        )}
+        
         {(user?.role === 'admin' || user?.role === 'student') && (
           <>
             <DropdownMenu>
