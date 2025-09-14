@@ -136,6 +136,9 @@ import ManageQuestionPapers from "./pages/Exams/ManageQuestionPapers";
 import VideoPlayerPage from "./pages/Vc";
 import RecycleBin from "./pages/recycle/Recycle";
 import BatchMessaging from "./pages/BatchMessaging";
+import AdminStudyMaterials from "./pages/AdminStudyMaterial";
+import StudentStudyMaterials from "./pages/StudentStudyMaterial";
+import NotificationDashboard from "./pages/NotificationDashboard";
 
 
 const queryClient = new QueryClient();
@@ -179,6 +182,9 @@ const AppContent = () => {
         <Route path="/recycle-bin" element={<RecycleBin />} />
         <Route path="/batch-messaging" element={<BatchMessaging />} />
         {/* Catch-all route */}
+        <Route path="/admin-study-materials" element={<AdminStudyMaterials />} />
+<Route path="/student-study-materials" element={<StudentStudyMaterials />} />
+      <Route path="/notification-dashboard" element={<NotificationDashboard />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
       {user && <Chatbot />}

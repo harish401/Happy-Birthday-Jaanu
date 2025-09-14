@@ -14,17 +14,18 @@ import {
   X,
   Mail,
   FileText,
-
+  FolderOpen,
+  Bell, // New icon for Notifications
 } from 'lucide-react';
-import { FileQuestionIcon,LucideFileQuestion, PaperclipIcon } from 'lucide-react';
+import { FileQuestionIcon, LucideFileQuestion, PaperclipIcon } from 'lucide-react';
 import { RecycleIcon } from 'lucide-react';
-
 
 
 const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleSidebar }) => {
   const location = useLocation();
   const { user } = useAuth();
   const { termsAndConditions } = useTerms();
+
 
   const sidebarItems = [
     {
@@ -70,13 +71,13 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
       requiredRole: 'student',
     },
     {
-      title:'Questions',
+      title: 'Questions',
       href: '/create-question',
       icon: <FileQuestionIcon className="h-5 w-5" />,
       requiredRole: 'admin',
     },
     {
-      title:'Question Paper',
+      title: 'Question Paper',
       href: '/create-question-paper',
       icon: <PaperclipIcon className="h-5 w-5" />,
       requiredRole: 'admin',
@@ -99,6 +100,26 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
       icon: <GraduationCap className="h-5 w-5" />,
       requiredRole: 'student',
     },
+    // Study Materials entries
+    {
+      title: 'Study Materials',
+      href: '/admin-study-materials',
+      icon: <FolderOpen className="h-5 w-5" />,
+      requiredRole: 'admin',
+    },
+    {
+      title: 'Study Materials',
+      href: '/student-study-materials',
+      icon: <FolderOpen className="h-5 w-5" />,
+      requiredRole: 'student',
+    },
+    // NEW: Notifications entry
+    {
+      title: 'Notifications',
+      href: '/notification-dashboard',
+      icon: <Bell className="h-5 w-5" />,
+      requiredRole: 'admin',
+    },
     {
       title: 'Enquiries',
       href: '/admin-enquiries',
@@ -108,7 +129,6 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
     {
       title: 'Recycle Bin',
       href: '/recycle-bin',
-      
       icon: <RecycleIcon className="h-5 w-5" />,
       requiredRole: 'admin',
     },
@@ -137,9 +157,11 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
     },
   ];
 
+
   const filteredItems = sidebarItems.filter(
     (item) => !item.requiredRole || item.requiredRole === user?.role,
   );
+
 
   return (
     <aside
@@ -164,6 +186,7 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
           {isExpanded ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
+
 
       <nav className={cn('px-2 pb-8', isExpanded ? 'block' : 'flex flex-col items-center')}>
         {filteredItems.map((item) => {
@@ -203,6 +226,7 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
         })}
       </nav>
 
+
       <div
         className={cn(
           'border-t border-border mt-auto px-6 py-4',
@@ -231,5 +255,6 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
     </aside>
   );
 };
+
 
 export default Sidebar;

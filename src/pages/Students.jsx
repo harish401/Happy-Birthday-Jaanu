@@ -893,11 +893,12 @@ const Students = () => {
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-3">
-                      <Avatar className="h-10 w-10">
-                        <AvatarFallback className={cn("text-white", getPaymentStatusColor(student))}>
-                          {getInitials(student.name)}
-                        </AvatarFallback>
-                      </Avatar>
+                    <Avatar className="h-10 w-10">
+  <AvatarImage src={student.profilePhotoUrl} />
+  <AvatarFallback className={cn("text-white", getPaymentStatusColor(student))}>
+    {getInitials(student.name)}
+  </AvatarFallback>
+</Avatar>
                       <div>
                         <div className="font-medium">{student.name}</div>
                         <div className="text-xs text-muted-foreground">{student.email}</div>
@@ -1012,6 +1013,7 @@ const Students = () => {
                 <div className="flex justify-between items-start">
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10">
+                      <AvatarImage src={student.profilePhotoUrl} />
                       <AvatarFallback className={cn("text-white", getPaymentStatusColor(student))}>
                         {getInitials(student.name)}
                       </AvatarFallback>
@@ -2016,6 +2018,7 @@ const Students = () => {
                       <CardContent className="space-y-4">
                         <div className="flex flex-col items-center text-center">
                           <Avatar className="h-24 w-24 mb-4">
+                            <AvatarImage src={selectedStudentDetail.profilePhotoUrl} />
                             <AvatarFallback className={cn("text-white text-xl", getPaymentStatusColor(selectedStudentDetail))}>
                               {getInitials(selectedStudentDetail.name)}
                             </AvatarFallback>
@@ -3257,6 +3260,7 @@ const Students = () => {
                    <div className="bg-muted/50 p-4 rounded-lg">
                      <div className="flex items-center gap-3 mb-3">
                        <Avatar className="h-10 w-10">
+                         <AvatarImage src={selectedStudent.profilePhotoUrl} />
                          <AvatarFallback className={cn("text-white", getPaymentStatusColor(selectedStudent))}>
                            {getInitials(selectedStudent.name)}
                          </AvatarFallback>
@@ -3406,7 +3410,7 @@ const Students = () => {
                  <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                    <div className="flex items-center gap-3">
                      <Avatar className="h-12 w-12">
-                       <AvatarImage src={studentToDelete.profilePhoto} />
+                       <AvatarImage src={studentToDelete.profilePhotoUrl} />
                        <AvatarFallback className="bg-red-100 text-red-600">
                          {studentToDelete.name?.charAt(0)?.toUpperCase() || 'S'}
                        </AvatarFallback>
