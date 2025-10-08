@@ -15,17 +15,18 @@ import {
   Mail,
   FileText,
   FolderOpen,
-  Bell, // New icon for Notifications
+  Bell,
+  FileQuestionIcon,
+  PaperclipIcon,
+  RecycleIcon,
+  BarChart3,
 } from 'lucide-react';
-import { FileQuestionIcon, LucideFileQuestion, PaperclipIcon } from 'lucide-react';
-import { RecycleIcon } from 'lucide-react';
-
+import { School } from 'lucide-react';
 
 const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleSidebar }) => {
   const location = useLocation();
   const { user } = useAuth();
   const { termsAndConditions } = useTerms();
-
 
   const sidebarItems = [
     {
@@ -100,7 +101,6 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
       icon: <GraduationCap className="h-5 w-5" />,
       requiredRole: 'student',
     },
-    // Study Materials entries
     {
       title: 'Study Materials',
       href: '/admin-study-materials',
@@ -113,7 +113,6 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
       icon: <FolderOpen className="h-5 w-5" />,
       requiredRole: 'student',
     },
-    // NEW: Notifications entry
     {
       title: 'Notifications',
       href: '/notification-dashboard',
@@ -155,13 +154,29 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
       href: '/settings',
       icon: <Settings className="h-5 w-5" />,
     },
+    {
+      title: 'Pre Schooling ',
+      href: '/assessment-test',
+      icon: <School className="h-5 w-5" />,
+      requiredRole: 'student',
+      requiresPreSchooling: true, // Add flag to indicate preSchooling requirement
+    },
+
+
+    
   ];
 
+  const filteredItems = sidebarItems.filter((item) => {
+    // Filter by role
+    const roleMatches = !item.requiredRole || item.requiredRole === user?.role;
 
-  const filteredItems = sidebarItems.filter(
-    (item) => !item.requiredRole || item.requiredRole === user?.role,
-  );
+    // For students, filter by preSchooling if the item requires it
+    if (user?.role === 'student' && item.requiresPreSchooling) {
+      return roleMatches && user?.studentProfile?.preSchooling === true;
+    }
 
+    return roleMatches;
+  });
 
   return (
     <aside
@@ -187,19 +202,18 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
         </button>
       </div>
 
-
       <nav className={cn('px-2 pb-8', isExpanded ? 'block' : 'flex flex-col items-center')}>
         {filteredItems.map((item) => {
-          // Allow navigation to Student Profile and Settings regardless of termsAndConditions for students
-          const isDisabled = user?.role === 'student' && 
-                            !termsAndConditions && 
-                            item.href !== '/student-profile' && 
-                            item.href !== '/settings';
+          const isDisabled =
+            user?.role === 'student' &&
+            !termsAndConditions &&
+            item.href !== '/student-profile' &&
+            item.href !== '/settings';
           return (
             <Link
               key={item.href}
               to={isDisabled ? '#' : item.href}
-              title={isDisabled ? "Accept Terms and Conditions to access this page" : ""}
+              title={isDisabled ? 'Accept Terms and Conditions to access this page' : ''}
               onClick={(e) => {
                 if (isDisabled) {
                   e.preventDefault();
@@ -225,7 +239,6 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
           );
         })}
       </nav>
-
 
       <div
         className={cn(
@@ -255,6 +268,5 @@ const Sidebar = ({ toggleMobileSidebar, isMobileSidebarOpen, isExpanded, toggleS
     </aside>
   );
 };
-
 
 export default Sidebar;

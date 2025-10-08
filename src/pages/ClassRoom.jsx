@@ -1358,7 +1358,7 @@ const Classrooms = () => {
               </Button>
               <Button
                 type="submit"
-                className="bg-primary-600 hover:bg-primary-700 text-white"
+                className="bg-primary hover:bg-primary-700 text-white"
               >
                 Create
               </Button>

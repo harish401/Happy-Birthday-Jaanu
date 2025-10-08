@@ -3,6 +3,8 @@ import MainLayout from '@/components/layout/MainLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import notificationService from '@/lib/notificationService';
+import batchService from '@/lib/batchService';
+import studentService from '@/lib/studentService';
 import {
   Card,
   CardContent,
@@ -193,33 +195,108 @@ const TemplateCard = ({ template, onAction }) => {
 
 // Create Notification Form
 const CreateNotificationForm = ({ onSubmit, templates = [], closeDialog }) => {
+  const [batches, setBatches] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [selectedBatches, setSelectedBatches] = useState([]);
+  const [selectedStudents, setSelectedStudents] = useState([]);
+  const [loadingBatches, setLoadingBatches] = useState(false);
+  const [loadingStudents, setLoadingStudents] = useState(false);
+  const [studentSearch, setStudentSearch] = useState('');
+  const [batchSearch, setBatchSearch] = useState('');
+
   const form = useForm({
     defaultValues: {
       title: '',
       message: '',
       priority: 'normal',
       targetType: 'specific',
-      targetStudents: '',
-      targetBatches: '',
       schedule: false,
       scheduledFor: '',
     },
   });
 
+  // Fetch batches on component mount
+  useEffect(() => {
+    const fetchBatches = async () => {
+      try {
+        setLoadingBatches(true);
+        const batchData = await batchService.getAll();
+        setBatches(batchData || []);
+      } catch (error) {
+        console.error('Failed to fetch batches:', error);
+      } finally {
+        setLoadingBatches(false);
+      }
+    };
+    fetchBatches();
+  }, []);
+
+  // Fetch students on component mount
+  useEffect(() => {
+    const fetchStudents = async () => {
+      try {
+        setLoadingStudents(true);
+        const studentData = await studentService.getAll();
+        setStudents(studentData || []);
+      } catch (error) {
+        console.error('Failed to fetch students:', error);
+      } finally {
+        setLoadingStudents(false);
+      }
+    };
+    fetchStudents();
+  }, []);
+
   const handleTemplateSelect = (templateId) => {
     const template = templates.find(t => t._id === templateId);
-    if (template) {
-      form.setValue('title', template.title);
-      form.setValue('message', template.content);
+    if (template && template.data) {
+      form.setValue('title', template.data.title);
+      form.setValue('message', template.data.content);
     }
+  };
+
+  const handleBatchSelect = (batchId) => {
+    setSelectedBatches(prev => {
+      if (prev.includes(batchId)) {
+        return prev.filter(id => id !== batchId);
+      } else {
+        return [...prev, batchId];
+      }
+    });
+  };
+
+  const handleStudentSelect = (studentId) => {
+    setSelectedStudents(prev => {
+      if (prev.includes(studentId)) {
+        return prev.filter(id => id !== studentId);
+      } else {
+        return [...prev, studentId];
+      }
+    });
   };
 
   const targetType = form.watch('targetType');
   const schedule = form.watch('schedule');
 
+  // Filter students based on search
+  const filteredStudents = students.filter(student => 
+    student.name?.toLowerCase().includes(studentSearch.toLowerCase()) ||
+    student.email?.toLowerCase().includes(studentSearch.toLowerCase())
+  );
+
+  // Filter batches based on search
+  const filteredBatches = batches.filter(batch => 
+    batch.year?.toString().includes(batchSearch.toLowerCase()) ||
+    batch.department?.name?.toLowerCase().includes(batchSearch.toLowerCase())
+  );
+
+  const handleFormSubmit = (data) => {
+    onSubmit(data, selectedBatches, selectedStudents);
+  };
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4">
         {templates.length > 0 && (
           <FormField
             control={form.control}
@@ -327,53 +404,221 @@ const CreateNotificationForm = ({ onSubmit, templates = [], closeDialog }) => {
         />
         
         {targetType === 'specific' && (
-          <FormField
-            control={form.control}
-            name="targetStudents"
-            rules={{ required: 'Target students are required' }}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Target Students</FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder="Enter student IDs separated by commas"
-                    className="resize-none"
-                    rows={2}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  Enter student IDs separated by commas
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          <FormItem>
+            <FormLabel>Target Students</FormLabel>
+            <div className="space-y-3">
+              {/* Search Input */}
+              <div className="relative">
+                {/* <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" /> */}
+                <Input
+                  placeholder="Search students by name or email..."
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              
+              {loadingStudents ? (
+                <div className="flex items-center gap-2 p-3 border rounded-md bg-muted/30">
+                  <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full" />
+                  <span className="text-sm text-muted-foreground">Loading students...</span>
+                </div>
+              ) : (
+                <div className="border rounded-md">
+                  {/* Select All / Deselect All */}
+                  <div className="p-3 border-b bg-muted/30">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">
+                        {filteredStudents.length} student(s) found
+                      </span>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const allFilteredIds = filteredStudents.map(s => s._id);
+                            setSelectedStudents(prev => {
+                              const newSelected = [...prev];
+                              allFilteredIds.forEach(id => {
+                                if (!newSelected.includes(id)) {
+                                  newSelected.push(id);
+                                }
+                              });
+                              return newSelected;
+                            });
+                          }}
+                        >
+                          Select All
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const allFilteredIds = filteredStudents.map(s => s._id);
+                            setSelectedStudents(prev => 
+                              prev.filter(id => !allFilteredIds.includes(id))
+                            );
+                          }}
+                        >
+                          Deselect All
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="p-3 max-h-60 overflow-y-auto">
+                    {filteredStudents.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-4">
+                        {studentSearch ? 'No students match your search' : 'No students available'}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {filteredStudents.map((student) => (
+                          <div key={student._id} className="flex items-center space-x-2 p-2 hover:bg-muted/50 rounded">
+                            <input
+                              type="checkbox"
+                              id={`student-${student._id}`}
+                              checked={selectedStudents.includes(student._id)}
+                              onChange={() => handleStudentSelect(student._id)}
+                              className="h-4 w-4"
+                            />
+                            <label
+                              htmlFor={`student-${student._id}`}
+                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer flex-1"
+                            >
+                              <div>
+                                <div className="font-medium">{student.name}</div>
+                                <div className="text-xs text-muted-foreground">{student.email}</div>
+                              </div>
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              {selectedStudents.length > 0 && (
+                <div className="flex items-center gap-2 p-2 bg-primary/10 rounded">
+                  <Users className="h-4 w-4 text-primary" />
+                  <span className="text-sm font-medium text-primary">
+                    {selectedStudents.length} student(s) selected
+                  </span>
+                </div>
+              )}
+            </div>
+          </FormItem>
         )}
         
         {targetType === 'batch' && (
-          <FormField
-            control={form.control}
-            name="targetBatches"
-            rules={{ required: 'Target batches are required' }}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Target Batches</FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder="Enter batch IDs separated by commas"
-                    className="resize-none"
-                    rows={2}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  Enter batch IDs separated by commas
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          <FormItem>
+            <FormLabel>Target Batches</FormLabel>
+            <div className="space-y-3">
+              {/* Search Input */}
+              <div className="relative">
+                {/* <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" /> */}
+                <Input
+                  placeholder="Search batches by year or department..."
+                  value={batchSearch}
+                  onChange={(e) => setBatchSearch(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              
+              {loadingBatches ? (
+                <div className="flex items-center gap-2 p-3 border rounded-md bg-muted/30">
+                  <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full" />
+                  <span className="text-sm text-muted-foreground">Loading batches...</span>
+                </div>
+              ) : (
+                <div className="border rounded-md">
+                  {/* Select All / Deselect All */}
+                  <div className="p-3 border-b bg-muted/30">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">
+                        {filteredBatches.length} batch(es) found
+                      </span>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const allFilteredIds = filteredBatches.map(b => b._id);
+                            setSelectedBatches(prev => {
+                              const newSelected = [...prev];
+                              allFilteredIds.forEach(id => {
+                                if (!newSelected.includes(id)) {
+                                  newSelected.push(id);
+                                }
+                              });
+                              return newSelected;
+                            });
+                          }}
+                        >
+                          Select All
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const allFilteredIds = filteredBatches.map(b => b._id);
+                            setSelectedBatches(prev => 
+                              prev.filter(id => !allFilteredIds.includes(id))
+                            );
+                          }}
+                        >
+                          Deselect All
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="p-3 max-h-60 overflow-y-auto">
+                    {filteredBatches.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-4">
+                        {batchSearch ? 'No batches match your search' : 'No batches available'}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {filteredBatches.map((batch) => (
+                          <div key={batch._id} className="flex items-center space-x-2 p-2 hover:bg-muted/50 rounded">
+                            <input
+                              type="checkbox"
+                              id={`batch-${batch._id}`}
+                              checked={selectedBatches.includes(batch._id)}
+                              onChange={() => handleBatchSelect(batch._id)}
+                              className="h-4 w-4"
+                            />
+                            <label
+                              htmlFor={`batch-${batch._id}`}
+                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer flex-1"
+                            >
+                              <div>
+                                <div className="font-medium">{batch.year}</div>
+                                <div className="text-xs text-muted-foreground">{batch.department?.name || 'No Department'}</div>
+                              </div>
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              {selectedBatches.length > 0 && (
+                <div className="flex items-center gap-2 p-2 bg-primary/10 rounded">
+                  <Users className="h-4 w-4 text-primary" />
+                  <span className="text-sm font-medium text-primary">
+                    {selectedBatches.length} batch(es) selected
+                  </span>
+                </div>
+              )}
+            </div>
+          </FormItem>
         )}
         
         <FormField
@@ -415,7 +660,13 @@ const CreateNotificationForm = ({ onSubmit, templates = [], closeDialog }) => {
           <Button type="button" variant="outline" onClick={closeDialog}>
             Cancel
           </Button>
-          <Button type="submit">
+          <Button 
+            type="submit"
+            disabled={
+              (targetType === 'specific' && selectedStudents.length === 0) ||
+              (targetType === 'batch' && selectedBatches.length === 0)
+            }
+          >
             {schedule ? 'Schedule Notification' : 'Send Notification'}
           </Button>
         </DialogFooter>
@@ -652,18 +903,14 @@ const NotificationDashboard = () => {
     }
   };
 
-  const handleCreateNotification = async (data) => {
+  const handleCreateNotification = async (data, selectedBatches, selectedStudents) => {
     try {
       const payload = {
         title: data.title,
         message: data.message,
         priority: data.priority,
-        targetStudents: data.targetType === 'specific' ? 
-          data.targetStudents.split(',').map(id => id.trim()) : 
-          [],
-        targetBatches: data.targetType === 'batch' ? 
-          data.targetBatches.split(',').map(id => id.trim()) : 
-          [],
+        targetStudents: data.targetType === 'specific' ? selectedStudents : [],
+        targetBatches: data.targetType === 'batch' ? selectedBatches : [],
       };
       
       if (data.schedule && data.scheduledFor) {
@@ -695,13 +942,16 @@ const NotificationDashboard = () => {
 
   const handleCreateTemplate = async (data) => {
     try {
-      const payload = {
-        name: data.name,
-        title: data.title,
-        content: data.content,
-        type: 'TEMPLATE',
-        isActive: data.isActive,
-      };
+        const payload = {
+            name: data.name,
+            type: 'TEMPLATE',
+            isActive: data.isActive,
+            data: {                   // ← Store template content in data field
+              title: data.title,
+              content: data.content,
+              variables: []           // ← Add support for variables
+            }
+          };
       
       if (editingTemplate) {
         await notificationService.updateResource(editingTemplate._id, payload);
@@ -811,14 +1061,14 @@ const NotificationDashboard = () => {
                   <Plus className="h-4 w-4 mr-1" /> New Notification
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[600px]">
+              <DialogContent className="sm:max-w-[900px] max-h-[90vh]">
                 <DialogHeader>
                   <DialogTitle>Create New Notification</DialogTitle>
                   <DialogDescription>
                     Create a new notification to send to students
                   </DialogDescription>
                 </DialogHeader>
-                <ScrollArea className="max-h-[70vh]">
+                <ScrollArea className="max-h-[75vh]">
                   <CreateNotificationForm 
                     onSubmit={handleCreateNotification}
                     templates={templates}

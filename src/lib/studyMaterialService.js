@@ -1,4 +1,3 @@
-// lib/studyMaterialsService.js
 import api from './api';
 
 const studyMaterialsService = {
@@ -22,7 +21,7 @@ const studyMaterialsService = {
       ...(accessType && { accessType }),
     });
     
-    const response = await api.get(`/admin/study-materials?${queryParams}`);
+    const response = await api.get(`/admin/study-materials`);
     return response.data;
   },
 
@@ -43,6 +42,11 @@ const studyMaterialsService = {
 
   toggleMaterialStatus: async (id) => {
     const response = await api.post(`/admin/study-materials/${id}/toggle-status`);
+    return response.data;
+  },
+
+  triggerStatusUpdate: async () => {
+    const response = await api.post('/admin/study-materials/trigger-status-update');
     return response.data;
   },
 

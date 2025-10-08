@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import authService from '@/lib/authService';
+import studentService from '@/lib/studentService'; // Import studentService
 import { useNavigate } from 'react-router-dom';
 
 const AuthContext = createContext({
@@ -18,20 +19,33 @@ export const AuthProvider = ({ children }) => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Check if user is logged in
     const token = localStorage.getItem('token');
     const userStr = localStorage.getItem('user');
-    
+
     if (token && userStr) {
       try {
         const userData = JSON.parse(userStr);
         setUser(userData);
+
+        // Fetch student profile if the user is a student
+        if (userData.role === 'student') {
+          studentService.getStudentByUserId(userData._id)
+            .then((studentData) => {
+              setUser((prev) => ({
+                ...prev,
+                studentProfile: studentData, // Add student profile to user object
+              }));
+            })
+            .catch((error) => {
+              console.error('Error fetching student profile:', error);
+            });
+        }
       } catch (error) {
         localStorage.removeItem('user');
         localStorage.removeItem('token');
       }
     }
-    
+
     setIsLoading(false);
   }, []);
 
@@ -39,9 +53,6 @@ export const AuthProvider = ({ children }) => {
     setIsLoading(true);
     try {
       const response = await authService.login({ email, password });
-      
-      // For demo purposes, we'll decode the JWT to get user info
-      // In production, you should make a /me request to get user info
       const token = response.access_token;
       const base64Url = token.split('.')[1];
       const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
@@ -51,20 +62,24 @@ export const AuthProvider = ({ children }) => {
           .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
           .join('')
       );
-      
+
       const userData = JSON.parse(jsonPayload);
-      
-      // Create a user object from JWT data
       const user = {
         _id: userData.sub,
         email: userData.email,
         name: userData.name || 'User',
-        role: userData.role
+        role: userData.role,
       };
-      
+
+      // Fetch student profile if the user is a student
+      if (user.role === 'student') {
+        const studentData = await studentService.getStudentByUserId(user._id);
+        user.studentProfile = studentData; // Add student profile to user object
+      }
+
       localStorage.setItem('user', JSON.stringify(user));
       setUser(user);
-      
+
       // Redirect based on role
       if (user.role === 'admin') {
         navigate('/dashboard');

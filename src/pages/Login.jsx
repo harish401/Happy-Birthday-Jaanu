@@ -24,6 +24,7 @@ const Login = () => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [message, setMessage] = useState('');
+  const [isEmailValid, setIsEmailValid] = useState(false);
   
   const otpInputs = useRef([]);
   const { login, isAuthenticated } = useAuth();
@@ -52,6 +53,12 @@ const Login = () => {
     hidden: { opacity: 0, y: 10 },
     visible: { opacity: 1, y: 0 },
   };
+  
+  // Email validation
+  useEffect(() => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    setIsEmailValid(emailRegex.test(email));
+  }, [email]);
   
   // Redirect if already authenticated
   if (isAuthenticated) {
@@ -328,10 +335,16 @@ const Login = () => {
                 placeholder="your@email.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="pl-10"
+                className={`pl-10 ${isEmailValid ? 'border-green-500' : email ? 'border-red-500' : ''}`}
                 required
               />
             </div>
+            <motion.p 
+              variants={itemVariants}
+              className={`text-sm ${isEmailValid ? 'text-green-600' : 'text-red-600'}`}
+            >
+              {email ? (isEmailValid ? 'Valid email' : 'Invalid email format') : ''}
+            </motion.p>
           </div>
           
           <motion.div
@@ -342,7 +355,7 @@ const Login = () => {
             <Button 
               type="submit" 
               className="w-full"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !isEmailValid}
             >
               {isSubmitting ? (
                 <>

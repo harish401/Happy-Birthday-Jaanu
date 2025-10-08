@@ -1,4 +1,3 @@
-// pages/StudentStudyMaterials.jsx
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import MainLayout from '@/components/layout/MainLayout';
@@ -228,6 +227,15 @@ const StudentStudyMaterials = () => {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
+  const formatDate = (dateString) => {
+    if (!dateString) return 'N/A';
+    return new Date(dateString).toLocaleString('en-IN', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'Asia/Kolkata',
+    });
+  };
+
   const MaterialCard = ({ material }) => (
     <Card className="hover:shadow-md transition-shadow">
       <CardHeader className="pb-3">
@@ -253,6 +261,16 @@ const StudentStudyMaterials = () => {
             {material.description}
           </p>
         )}
+        
+        <div className="text-sm text-muted-foreground mb-4">
+          <div>Available: {formatDate(material.startDate)} to {formatDate(material.endDate)}</div>
+          <Badge variant={
+            material.status === 'active' ? 'default' :
+            material.status === 'scheduled' ? 'secondary' : 'destructive'
+          }>
+            {material.status}
+          </Badge>
+        </div>
         
         <div className="flex items-center justify-between text-sm text-muted-foreground mb-4">
           <span>{formatFileSize(material.fileSize)}</span>

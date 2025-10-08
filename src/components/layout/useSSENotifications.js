@@ -67,17 +67,22 @@ export const useSSENotifications = (userId, onNotification, options = {}) => {
     };
 
     // Listen for specific event types
-    const eventTypes = [
-      'connected', 
-      'newVideo', 
-      'batchMessage', 
-      'enquiryUpdated', 
-      'newEnquiry', 
-      'examScheduled', 
-      'examStatusUpdated',
-      'paymentReminder',
-      'adminMessage'  // Added admin notification event type
-    ];
+// Inside useSSENotifications
+const eventTypes = [
+  'connected',
+  'newVideo',
+  'batchMessage',
+  'enquiryUpdated',
+  'newEnquiry',
+  'examScheduled',
+  'examStatusUpdated',
+  'paymentReminder',
+  'adminMessage',
+  // Add these:
+  'studyMaterialScheduled',
+  'studyMaterialAvailable',
+  'studyMaterialExpired',
+];
     
     eventTypes.forEach(eventType => {
       es.addEventListener(eventType, (event) => {

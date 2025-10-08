@@ -129,6 +129,7 @@ const Students = () => {
     fee: "",
     discount: "",
     paid: "",
+    preSchooling: false,
   });
   const [paymentFormData, setPaymentFormData] = useState({
     amount: "",
@@ -459,6 +460,7 @@ const Students = () => {
       fee: "",
       discount: "",
       paid: "",
+      preSchooling: false,
     });
     setIsAddDialogOpen(true);
   };
@@ -479,6 +481,7 @@ const Students = () => {
         fee: studentData.fee || "",
         discount: studentData.discount || "",
         paid: studentData.paid || "",
+        preSchooling: studentData.preSchooling || false, // Include preSchooling
       });
       setIsEditDialogOpen(true);
     } catch (error) {
@@ -568,6 +571,7 @@ const Students = () => {
         fee: parseFloat(formData.fee) || 0,
         discount: parseFloat(formData.discount) || 0,
         paid: parseFloat(formData.paid) || 0,
+        preSchooling: formData.preSchooling,
       });
       toast({
         title: "Success",
@@ -611,6 +615,7 @@ const Students = () => {
         discount: discount,
         paid: paidAmount,
         isFullPaid,
+        preSchooling: formData.preSchooling,
       };
       await studentService.updateProfile(selectedStudent._id, updateData);
       toast({
@@ -2056,7 +2061,10 @@ const Students = () => {
                             <Label className="text-xs text-muted-foreground">Qualification</Label>
                             <p className="text-sm">{selectedStudentDetail.qualification || "N/A"}</p>
                           </div>
-                          
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Phone Number</Label>
+                            <p className="text-sm">{selectedStudentDetail.phone || "N/A"}</p>
+                          </div>
                           <div>
                             <Label className="text-xs text-muted-foreground">WhatsApp</Label>
                             <p className="text-sm">{selectedStudentDetail.whatsappNumber || "N/A"}</p>
@@ -2928,6 +2936,20 @@ const Students = () => {
                 })()}
               </span>
             </div>
+            {/* Add to Academic Information section, after the Batch Select */}
+<div className="space-y-2">
+  <div className="flex items-center gap-2">
+    <Checkbox
+      id="preSchooling"
+      name="preSchooling"
+      checked={formData.preSchooling}
+      onCheckedChange={(checked) => handleSelectChange("preSchooling", checked)}
+    />
+    <Label htmlFor="preSchooling" className="text-sm cursor-pointer">
+      Enroll in Preschooling
+    </Label>
+  </div>
+</div>
           </div>
         </div>
       </div>
@@ -3184,7 +3206,20 @@ const Students = () => {
                          className="h-2"
                        />
                      </div>
-                     
+                     {/* Add to Academic Information section, after the Batch Select */}
+<div className="space-y-2">
+  <div className="flex items-center gap-2">
+    <Checkbox
+      id="preSchooling"
+      name="preSchooling"
+      checked={formData.preSchooling}
+      onCheckedChange={(checked) => handleSelectChange("preSchooling", checked)}
+    />
+    <Label htmlFor="preSchooling" className="text-sm cursor-pointer">
+      Enroll in Preschooling
+    </Label>
+  </div>
+</div>
                      <div className="flex items-center justify-between mt-3">
                        <span className="text-sm">Payment Status:</span>
                        <div>

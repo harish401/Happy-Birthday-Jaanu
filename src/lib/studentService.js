@@ -1,68 +1,70 @@
+// services/studentService.js
 import api from './api';
 
 const studentService = {
   updateProfile: async (userId, data) => {
-    const response = await api.put(`/students/${userId}`, data);
-    return response.data;
+    const res = await api.put(`/students/${userId}`, data);
+    return res.data;
   },
   addPayment: async (userId, data) => {
-    const response = await api.put(`/students/user/${userId}/payment`, data);
-    return response.data;
+    const res = await api.put(`/students/user/${userId}/payment`, data);
+    return res.data;
   },
   recordPayment: async (userId, amount) => {
     const payload = { amount: Number(amount) };
-    const response = await api.post(`/students/${userId}/payments`,payload);
-    return response.data;
+    const res = await api.post(`/students/${userId}/payments`, payload);
+    return res.data;
   },
 
   getByBatch: async (batchId) => {
-    const response = await api.get(`/students/batch/${batchId}`);
-    return response.data;
+    const res = await api.get(`/students/batch/${batchId}`);
+    return res.data;
   },
 
   getBatchPaymentsByBatchId: async (batchId) => {
-    const response = await api.get(`/students/batch/${batchId}/payments`);
-    return response.data;
+    const res = await api.get(`/students/batch/${batchId}/payments`);
+    return res.data;
   },
-  // Delete a student by ID
+
+  // Canonical hard delete endpoint - keep only this one
   deleteStudent: async (studentId) => {
-    const response = await api.delete(`/students/${studentId}`);
-    return response.data;
+    const res = await api.delete(`/students/${studentId}`);
+    return res.data; // { message, deleted: { students, users } }
   },
-  getBatchPayments: async (params)=> {
 
-      const response = await api.get('/students/payments', { params });
-      return response.data;
- 
+  getBatchPayments: async (params) => {
+    const res = await api.get('/students/payments', { params });
+    return res.data;
   },
+
   getStudentByUserId: async (userId) => {
-    const response = await api.get(`/students/user/${userId}`);
-    return response.data;
+    const res = await api.get(`/students/user/${userId}`);
+    return res.data;
   },
 
-  getAll: async (userId) => {
-    const response = await api.get(`/students`);
-    return response.data;
+  getAll: async () => {
+    const res = await api.get('/students');
+    return res.data;
   },
+
   getRecycledStudents: async () => {
-    const response = await api.get('/students/recycle');
-    return response.data;
+    const res = await api.get('/students/recycle');
+    return res.data;
   },
+
   moveToRecycleBin: async (studentId, reason = 'Expired') => {
-    const response = await api.post(`/students/${studentId}/recycle`, { reason });
-    return response.data;
+    const res = await api.post(`/students/${studentId}/recycle`, { reason });
+    return res.data;
   },
+
   restoreFromRecycleBin: async (recycledStudentId) => {
-    const response = await api.post(`/students/recycle/${recycledStudentId}/restore`);
-    return response.data;
+    const res = await api.post(`/students/recycle/${recycledStudentId}/restore`);
+    return res.data;
   },
+
   permanentDeleteFromRecycleBin: async (recycledStudentId) => {
-    const response = await api.delete(`/students/recycle/${recycledStudentId}`);
-    return response.data;
-  },
-DeleteStudent: async (recycledStudentId) => {
-    const response = await api.delete(`/students/${recycledStudentId}`);
-    return response.data;
+    const res = await api.delete(`/students/recycle/${recycledStudentId}`);
+    return res.data;
   },
 };
 

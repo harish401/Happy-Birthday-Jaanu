@@ -245,7 +245,77 @@ const Header = ({ toggleMobileSidebar }) => {
         case "connected":
           console.log("SSE connection confirmed:", data);
           break;
-
+          case 'studyMaterialScheduled':
+            if (user?.role === 'student') {
+              setNotifications(prev => [
+                {
+                  _id: data._id || `study-${Date.now()}`,
+                  title: `Study Material Scheduled: ${data.title || 'New Material'}`,
+                  isRead: false,
+                  createdAt: new Date(data.startDate || Date.now()),
+                  type: 'studyMaterial',
+                  status: data.status, // 'scheduled'
+                  category: data.category,
+                  topic: data.topic,
+                  startDate: data.startDate,
+                  endDate: data.endDate,
+                },
+                ...prev,
+              ]);
+              // toast({
+              //   title: 'Study Material Scheduled',
+              //   description: `${data.title || 'A study material'} scheduled ${
+              //     data.startDate ? `from ${new Date(data.startDate).toLocaleString()}` : ''
+              //   }${
+              //     data.endDate ? ` to ${new Date(data.endDate).toLocaleString()}` : ''
+              //   }`,
+              // });
+            }
+            break;
+          
+          case 'studyMaterialAvailable':
+            if (user?.role === 'student') {
+              setNotifications(prev => [
+                {
+                  _id: data._id || `study-${Date.now()}`,
+                  title: `Study Material Available: ${data.title || 'New Material'}`,
+                  isRead: false,
+                  createdAt: new Date(), // Now available
+                  type: 'studyMaterial',
+                  status: data.status, // 'active'
+                  category: data.category,
+                  topic: data.topic,
+                },
+                ...prev,
+              ]);
+              // toast({
+              //   title: 'Study Material Available',
+              //   description: data.title || 'A study material is now available',
+              // });
+            }
+            break;
+          
+          case 'studyMaterialExpired':
+            if (user?.role === 'student') {
+              setNotifications(prev => [
+                {
+                  _id: data._id || `study-${Date.now()}`,
+                  title: `Study Material Expired: ${data.title || 'Material'}`,
+                  isRead: false,
+                  createdAt: new Date(), // Expired now
+                  type: 'studyMaterial',
+                  status: data.status, // 'expired'
+                  category: data.category,
+                  topic: data.topic,
+                },
+                ...prev,
+              ]);
+              // toast({
+              //   title: 'Study Material Expired',
+              //   description: data.title || 'A study material has expired',
+              // });
+            }
+            break;
 
         default:
           console.log("Unknown SSE event type:", eventType, data);
@@ -328,7 +398,7 @@ const Header = ({ toggleMobileSidebar }) => {
 
 
   return (
-    <header className="bg-white border-b border-border h-16 px-6 flex items-center justify-between sticky top-0 z-10">
+    <header className=" border-b border-border h-16 px-6 flex items-center justify-between sticky top-0 z-10">
       <div className="flex items-center gap-4">
         <Button
           variant="ghost"

@@ -1,4 +1,3 @@
-// pages/AdminStudyMaterials.jsx
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import MainLayout from '@/components/layout/MainLayout';
@@ -23,10 +22,10 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogDescription
 } from '@/components/ui/dialog';
 import {
   Table,
@@ -44,7 +43,6 @@ import {
   Image,
   Video,
   Download,
-  Edit,
   Trash2,
   Eye,
   EyeOff,
@@ -52,8 +50,12 @@ import {
   Search,
   Filter,
   BarChart3,
+  Clock,
+  X,
 } from 'lucide-react';
 import studyMaterialsService from '@/lib/studyMaterialService';
+import batchService from '@/lib/batchService';
+import studentService from '@/lib/studentService';
 
 const AdminStudyMaterials = () => {
   const { user } = useAuth();
@@ -61,15 +63,25 @@ const AdminStudyMaterials = () => {
   
   const [materials, setMaterials] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [allBatches, setAllBatches] = useState([]);
+  const [allStudents, setAllStudents] = useState([]);
+  const [batches, setBatches] = useState([]);
+  const [students, setStudents] = useState([]);
   const [stats, setStats] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [showUploadDialog, setShowUploadDialog] = useState(false);
   const [showStatsDialog, setShowStatsDialog] = useState(false);
   
-  // Pagination and filters
+  // Pagination for materials
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  
+  // Client-side pagination for batches and students
+  const [batchPage, setBatchPage] = useState(1);
+  const [studentPage, setStudentPage] = useState(1);
+  const itemsPerPage = 10;
+
   const [filters, setFilters] = useState({
     category: 'all',
     topic: 'all',
@@ -77,7 +89,7 @@ const AdminStudyMaterials = () => {
     search: '',
   });
 
-  // Upload form state
+  // Upload form state with scheduling
   const [uploadForm, setUploadForm] = useState({
     title: '',
     category: '',
@@ -86,6 +98,8 @@ const AdminStudyMaterials = () => {
     accessType: 'all',
     targetBatches: [],
     targetStudents: [],
+    startDate: '',
+    endDate: '',
     file: null,
     metadata: {
       tags: [],
@@ -97,7 +111,23 @@ const AdminStudyMaterials = () => {
     fetchMaterials();
     fetchCategories();
     fetchStats();
+    fetchBatches();
+    fetchStudents();
   }, [currentPage, filters]);
+
+  useEffect(() => {
+    // Client-side pagination for batches
+    const startBatchIndex = (batchPage - 1) * itemsPerPage;
+    const endBatchIndex = startBatchIndex + itemsPerPage;
+    setBatches(allBatches.slice(startBatchIndex, endBatchIndex));
+  }, [batchPage, allBatches]);
+
+  useEffect(() => {
+    // Client-side pagination for students
+    const startStudentIndex = (studentPage - 1) * itemsPerPage;
+    const endStudentIndex = startStudentIndex + itemsPerPage;
+    setStudents(allStudents.slice(startStudentIndex, endStudentIndex));
+  }, [studentPage, allStudents]);
 
   const fetchMaterials = async () => {
     try {
@@ -137,6 +167,42 @@ const AdminStudyMaterials = () => {
     }
   };
 
+  const fetchBatches = async () => {
+    try {
+      const response = await batchService.getAll();
+      const mappedBatches = response.map(batch => ({
+        ...batch,
+        name: batch.department ? `${batch.year} - ${batch.department.name}` : batch.year,
+      }));
+      setAllBatches(mappedBatches);
+      const startBatchIndex = (batchPage - 1) * itemsPerPage;
+      setBatches(mappedBatches.slice(startBatchIndex, startBatchIndex + itemsPerPage));
+    } catch (error) {
+      console.error('Failed to fetch batches:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to fetch batches',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const fetchStudents = async () => {
+    try {
+      const response = await studentService.getAll();
+      setAllStudents(response);
+      const startStudentIndex = (studentPage - 1) * itemsPerPage;
+      setStudents(response.slice(startStudentIndex, startStudentIndex + itemsPerPage));
+    } catch (error) {
+      console.error('Failed to fetch students:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to fetch students',
+        variant: 'destructive',
+      });
+    }
+  };
+
   const fetchStats = async () => {
     try {
       const response = await studyMaterialsService.getStats();
@@ -146,6 +212,38 @@ const AdminStudyMaterials = () => {
     } catch (error) {
       console.error('Failed to fetch stats:', error);
     }
+  };
+
+  const handleBatchSelect = (value) => {
+    setUploadForm(prev => ({
+      ...prev,
+      targetBatches: prev.targetBatches.includes(value)
+        ? prev.targetBatches
+        : [...prev.targetBatches, value],
+    }));
+  };
+
+  const handleRemoveBatch = (batchId) => {
+    setUploadForm(prev => ({
+      ...prev,
+      targetBatches: prev.targetBatches.filter(id => id !== batchId),
+    }));
+  };
+
+  const handleStudentSelect = (value) => {
+    setUploadForm(prev => ({
+      ...prev,
+      targetStudents: prev.targetStudents.includes(value)
+        ? prev.targetStudents
+        : [...prev.targetStudents, value],
+    }));
+  };
+
+  const handleRemoveStudent = (studentId) => {
+    setUploadForm(prev => ({
+      ...prev,
+      targetStudents: prev.targetStudents.filter(id => id !== studentId),
+    }));
   };
 
   const handleUpload = async (e) => {
@@ -170,13 +268,19 @@ const AdminStudyMaterials = () => {
       formData.append('topic', uploadForm.topic);
       formData.append('description', uploadForm.description);
       formData.append('accessType', uploadForm.accessType);
-      
+      if (uploadForm.startDate) formData.append('startDate', new Date(uploadForm.startDate).toISOString());
+      if (uploadForm.endDate) formData.append('endDate', new Date(uploadForm.endDate).toISOString());
+      formData.append('metadata[priority]', uploadForm.metadata.priority);
+      if (uploadForm.metadata.tags.length > 0) {
+        uploadForm.metadata.tags.forEach(tag => {
+          formData.append('metadata[tags][]', tag);
+        });
+      }
       if (uploadForm.targetBatches.length > 0) {
         uploadForm.targetBatches.forEach(batch => {
           formData.append('targetBatches[]', batch);
         });
       }
-      
       if (uploadForm.targetStudents.length > 0) {
         uploadForm.targetStudents.forEach(student => {
           formData.append('targetStudents[]', student);
@@ -200,6 +304,8 @@ const AdminStudyMaterials = () => {
           accessType: 'all',
           targetBatches: [],
           targetStudents: [],
+          startDate: '',
+          endDate: '',
           file: null,
           metadata: {
             tags: [],
@@ -221,8 +327,27 @@ const AdminStudyMaterials = () => {
     }
   };
 
+  const handleTriggerStatusUpdate = async () => {
+    try {
+      const response = await studyMaterialsService.triggerStatusUpdate();
+      if (response.success) {
+        toast({
+          title: 'Success',
+          description: response.message || 'Material statuses updated successfully',
+        });
+        fetchMaterials();
+      }
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to trigger status update',
+        variant: 'destructive',
+      });
+    }
+  };
+
   const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this material?')) return;
+    if (!window.confirm('Are you sure you want to delete this material?')) return;
     
     try {
       const response = await studyMaterialsService.deleteMaterial(id);
@@ -286,6 +411,19 @@ const AdminStudyMaterials = () => {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
+  const formatDate = (dateString) => {
+    if (!dateString) return 'N/A';
+    return new Date(dateString).toLocaleString('en-IN', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'Asia/Kolkata',
+    });
+  };
+
+  // Calculate total pages for batches and students
+  const batchTotalPages = Math.ceil(allBatches.length / itemsPerPage);
+  const studentTotalPages = Math.ceil(allStudents.length / itemsPerPage);
+
   if (isLoading) {
     return (
       <MainLayout>
@@ -308,6 +446,10 @@ const AdminStudyMaterials = () => {
           </div>
           
           <div className="flex gap-2">
+            <Button variant="outline" onClick={handleTriggerStatusUpdate}>
+              <Clock className="h-4 w-4 mr-2" />
+              Update Statuses
+            </Button>
             <Dialog open={showStatsDialog} onOpenChange={setShowStatsDialog}>
               <DialogTrigger asChild>
                 <Button variant="outline">
@@ -345,121 +487,356 @@ const AdminStudyMaterials = () => {
             </Dialog>
             
             <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Upload Material
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-2xl">
-                <DialogHeader>
-                  <DialogTitle>Upload Study Material</DialogTitle>
-                  <DialogDescription>
-                    Add a new study material for students
-                  </DialogDescription>
-                </DialogHeader>
-                
-                <form onSubmit={handleUpload} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor="title">Title *</Label>
-                      <Input
-                        id="title"
-                        value={uploadForm.title}
-                        onChange={(e) => setUploadForm(prev => ({ ...prev, title: e.target.value }))}
-                        required
-                      />
-                    </div>
-                    
-                    <div>
-                      <Label htmlFor="category">Category *</Label>
-                      <Input
-                        id="category"
-                        value={uploadForm.category}
-                        onChange={(e) => setUploadForm(prev => ({ ...prev, category: e.target.value }))}
-                        required
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor="topic">Topic *</Label>
-                      <Input
-                        id="topic"
-                        value={uploadForm.topic}
-                        onChange={(e) => setUploadForm(prev => ({ ...prev, topic: e.target.value }))}
-                        required
-                      />
-                    </div>
-                    
-                    <div>
-                      <Label htmlFor="accessType">Access Type *</Label>
-                      <Select
-                        value={uploadForm.accessType}
-                        onValueChange={(value) => setUploadForm(prev => ({ ...prev, accessType: value }))}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Students</SelectItem>
-                          <SelectItem value="batch">Specific Batches</SelectItem>
-                          <SelectItem value="specific">Specific Students</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <Label htmlFor="description">Description</Label>
-                    <Textarea
-                      id="description"
-                      value={uploadForm.description}
-                      onChange={(e) => setUploadForm(prev => ({ ...prev, description: e.target.value }))}
-                      rows={3}
-                    />
-                  </div>
-                  
-                  <div>
-                    <Label htmlFor="file">File *</Label>
-                    <Input
-                      id="file"
-                      type="file"
-                      onChange={(e) => setUploadForm(prev => ({ ...prev, file: e.target.files[0] }))}
-                      accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.gif,.mp4,.avi"
-                      required
-                    />
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Supported: PDF, Documents, Images, Videos (Max: 100MB)
-                    </p>
-                  </div>
-                  
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setShowUploadDialog(false)}
+  <DialogTrigger asChild>
+    <Button>
+      <Plus className="h-4 w-4 mr-2" />
+      Upload Material
+    </Button>
+  </DialogTrigger>
+  <DialogContent className="max-w-4xl">
+    <DialogHeader>
+      <DialogTitle>Upload Study Material</DialogTitle>
+      <DialogDescription>
+        Add a new study material for students
+      </DialogDescription>
+    </DialogHeader>
+
+    <form onSubmit={handleUpload} className="space-y-6">
+      {/* Title, Category, Topic */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div>
+          <Label htmlFor="title">Title *</Label>
+          <Input
+            id="title"
+            value={uploadForm.title}
+            onChange={(e) =>
+              setUploadForm((prev) => ({ ...prev, title: e.target.value }))
+            }
+            required
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="category">Category *</Label>
+          <Input
+            id="category"
+            value={uploadForm.category}
+            onChange={(e) =>
+              setUploadForm((prev) => ({ ...prev, category: e.target.value }))
+            }
+            required
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="topic">Topic *</Label>
+          <Input
+            id="topic"
+            value={uploadForm.topic}
+            onChange={(e) =>
+              setUploadForm((prev) => ({ ...prev, topic: e.target.value }))
+            }
+            required
+          />
+        </div>
+      </div>
+
+      {/* Access Type */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div>
+          <Label htmlFor="accessType">Access Type *</Label>
+          <Select
+            value={uploadForm.accessType}
+            onValueChange={(value) =>
+              setUploadForm((prev) => ({ ...prev, accessType: value }))
+            }
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Students</SelectItem>
+              <SelectItem value="batch">Specific Batches</SelectItem>
+              <SelectItem value="specific">Specific Students</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {(uploadForm.accessType === "batch" ||
+        uploadForm.accessType === "specific") && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {uploadForm.accessType === "batch" && (
+            <div className="col-span-full">
+              <Label htmlFor="targetBatches">Target Batches *</Label>
+              <div className="mb-2 flex flex-wrap gap-2">
+                {uploadForm.targetBatches.map((batchId) => {
+                  const batch = allBatches.find((b) => b._id === batchId);
+                  return batch ? (
+                    <Badge
+                      key={batchId}
+                      variant="secondary"
+                      className="flex items-center gap-1"
                     >
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={isUploading}>
-                      {isUploading ? (
-                        <>
-                          <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2" />
-                          Uploading...
-                        </>
-                      ) : (
-                        <>
-                          <Upload className="h-4 w-4 mr-2" />
-                          Upload
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </form>
-              </DialogContent>
-            </Dialog>
+                      {batch.name}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveBatch(batchId)}
+                        className="ml-1"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  ) : null;
+                })}
+              </div>
+              <Select onValueChange={handleBatchSelect}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select batches" />
+                </SelectTrigger>
+                <SelectContent>
+                  {batches.map((batch) => (
+                    <SelectItem key={batch._id} value={batch._id}>
+                      {batch.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="flex justify-between mt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setBatchPage((prev) => Math.max(1, prev - 1))}
+                  disabled={batchPage === 1}
+                >
+                  Previous
+                </Button>
+                <span className="text-sm">
+                  Page {batchPage} of {batchTotalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setBatchPage((prev) =>
+                      Math.min(batchTotalPages, prev + 1)
+                    )
+                  }
+                  disabled={batchPage === batchTotalPages}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {uploadForm.accessType === "specific" && (
+            <div className="col-span-full">
+              <Label htmlFor="targetStudents">Target Students *</Label>
+              <div className="mb-2 flex flex-wrap gap-2">
+                {uploadForm.targetStudents.map((studentId) => {
+                  const student = allStudents.find((s) => s._id === studentId);
+                  return student ? (
+                    <Badge
+                      key={studentId}
+                      variant="secondary"
+                      className="flex items-center gap-1"
+                    >
+                      {student.name} ({student.email})
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveStudent(studentId)}
+                        className="ml-1"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  ) : null;
+                })}
+              </div>
+              <Select onValueChange={handleStudentSelect}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select students" />
+                </SelectTrigger>
+                <SelectContent>
+                  {students.map((student) => (
+                    <SelectItem key={student._id} value={student._id}>
+                      {student.name} ({student.email})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="flex justify-between mt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setStudentPage((prev) => Math.max(1, prev - 1))
+                  }
+                  disabled={studentPage === 1}
+                >
+                  Previous
+                </Button>
+                <span className="text-sm">
+                  Page {studentPage} of {studentTotalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setStudentPage((prev) =>
+                      Math.min(studentTotalPages, prev + 1)
+                    )
+                  }
+                  disabled={studentPage === studentTotalPages}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      </div>
+
+      {/* Conditional Batches or Students */}
+  
+
+      {/* Start & End Dates */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div>
+          <Label htmlFor="startDate">Start Date</Label>
+          <Input
+            id="startDate"
+            type="datetime-local"
+            value={uploadForm.startDate}
+            onChange={(e) =>
+              setUploadForm((prev) => ({
+                ...prev,
+                startDate: e.target.value,
+              }))
+            }
+          />
+        </div>
+        <div>
+          <Label htmlFor="endDate">End Date</Label>
+          <Input
+            id="endDate"
+            type="datetime-local"
+            value={uploadForm.endDate}
+            onChange={(e) =>
+              setUploadForm((prev) => ({ ...prev, endDate: e.target.value }))
+            }
+          />
+        </div>
+      </div>
+
+      {/* Description */}
+      <div>
+        <Label htmlFor="description">Description</Label>
+        <Textarea
+          id="description"
+          value={uploadForm.description}
+          onChange={(e) =>
+            setUploadForm((prev) => ({
+              ...prev,
+              description: e.target.value,
+            }))
+          }
+          rows={3}
+        />
+      </div>
+
+      {/* Tags & Priority */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div>
+          <Label htmlFor="tags">Tags (comma-separated)</Label>
+          <Input
+            id="tags"
+            value={uploadForm.metadata.tags.join(",")}
+            onChange={(e) =>
+              setUploadForm((prev) => ({
+                ...prev,
+                metadata: {
+                  ...prev.metadata,
+                  tags: e.target.value
+                    .split(",")
+                    .map((tag) => tag.trim())
+                    .filter((tag) => tag),
+                },
+              }))
+            }
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="priority">Priority</Label>
+          <Select
+            value={uploadForm.metadata.priority}
+            onValueChange={(value) =>
+              setUploadForm((prev) => ({
+                ...prev,
+                metadata: { ...prev.metadata, priority: value },
+              }))
+            }
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="low">Low</SelectItem>
+              <SelectItem value="medium">Medium</SelectItem>
+              <SelectItem value="high">High</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* File Upload */}
+      <div>
+        <Label htmlFor="file">File *</Label>
+        <Input
+          id="file"
+          type="file"
+          onChange={(e) =>
+            setUploadForm((prev) => ({
+              ...prev,
+              file: e.target.files[0],
+            }))
+          }
+          accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.gif,.mp4,.avi"
+          required
+        />
+        <p className="text-sm text-muted-foreground mt-1">
+          Supported: PDF, Documents, Images, Videos (Max: 100MB)
+        </p>
+      </div>
+
+      {/* Buttons */}
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setShowUploadDialog(false)}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" disabled={isUploading}>
+          {isUploading ? (
+            <>
+              <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2" />
+              Uploading...
+            </>
+          ) : (
+            <>
+              <Upload className="h-4 w-4 mr-2" />
+              Upload
+            </>
+          )}
+        </Button>
+      </div>
+    </form>
+  </DialogContent>
+</Dialog>
+
           </div>
         </div>
       </div>
@@ -511,7 +888,7 @@ const AdminStudyMaterials = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Types</SelectItem>
-                  <SelectItem value="allStudents">All Students</SelectItem>
+                  <SelectItem value="all">All Students</SelectItem>
                   <SelectItem value="batch">Batch Specific</SelectItem>
                   <SelectItem value="specific">Student Specific</SelectItem>
                 </SelectContent>
@@ -547,6 +924,7 @@ const AdminStudyMaterials = () => {
                 <TableHead>Access</TableHead>
                 <TableHead>Downloads</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Schedule</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -589,14 +967,27 @@ const AdminStudyMaterials = () => {
                   </TableCell>
                   
                   <TableCell>
+                    <div className="text-sm">
+                      <div>Start: {formatDate(material.startDate)}</div>
+                      <div>End: {formatDate(material.endDate)}</div>
+                      <Badge variant={
+                        material.status === 'active' ? 'default' :
+                        material.status === 'scheduled' ? 'secondary' : 'destructive'
+                      }>
+                        {material.status}
+                      </Badge>
+                    </div>
+                  </TableCell>
+                  
+                  <TableCell>
                     <div className="flex items-center gap-2">
-                      <Button
+                      {/* <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => handleToggleStatus(material._id)}
                       >
                         {material.isActive ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
+                      </Button> */}
                       
                       <Button
                         variant="ghost"

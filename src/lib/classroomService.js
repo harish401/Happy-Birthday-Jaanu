@@ -5,10 +5,10 @@ const classroomService = {
     const response = await api.post('/classrooms', data);
     return response.data;
   },
-  scheduleVideoClass: async (classroomId, videoId,  scheduleData) => {
-    const response = await api.patch(`/classrooms/${classroomId}/videos/${videoId}`, scheduleData);
-    return response.data;
-  },
+  // scheduleVideoClass: async (classroomId, videoId,  scheduleData) => {
+  //   const response = await api.patch(`/classrooms/${classroomId}/videos/${videoId}`, scheduleData);
+  //   return response.data;
+  // },
   getClassroomsByBatch: async (batchId) => {
     const response = await api.get(`/classrooms/batch/${batchId}`);
     return response.data;
@@ -63,13 +63,13 @@ getClassroomsForStudent: async (studentId) => {
     const response = await api.get('/students');
     return response.data;
   },
-  updateVideoSchedule: async (classroomId, videoId, data) => {
-    const response = await api.patch(
-      `/classrooms/${classroomId}/videos/${videoId}`,
-      data
-    );
-    return response.data;
-  },
+  // updateVideoSchedule: async (classroomId, videoId, data) => {
+  //   const response = await api.patch(
+  //     `/classrooms/${classroomId}/videos/${videoId}`,
+  //     data
+  //   );
+  //   return response.data;
+  // },
   getVideosForStudent: async (studentId, batchId) => {
     const response = await api.get(`/classrooms/videos/for-student/${studentId}`, {
       params: { batchId },
@@ -95,14 +95,14 @@ recordVideoAccess: async (studentId, classroomId, videoId) => {
   return response.data;
 },
 
-updateVideoProgress: async (studentId, classroomId, videoId, watchedPercentage, watchedDuration, isComplete) => {
-  const response = await api.patch(`/classrooms/${classroomId}/videos/${videoId}/progress/${studentId}`, {
-    watchedPercentage,
-    watchedDuration,
-    isComplete,
-  });
-  return response.data;
-},
+// updateVideoProgress: async (studentId, classroomId, videoId, watchedPercentage, watchedDuration, isComplete) => {
+//   const response = await api.patch(`/classrooms/${classroomId}/videos/${videoId}/progress/${studentId}`, {
+//     watchedPercentage,
+//     watchedDuration,
+//     isComplete,
+//   });
+//   return response.data;
+// },
 
 getVideoAccessStats: async (studentId, classroomId, videoId) => {
   const response = await api.get(`/classrooms/${classroomId}/videos/${videoId}/stats/${studentId}`);
